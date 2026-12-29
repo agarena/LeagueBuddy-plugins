@@ -115,6 +115,23 @@ function resolveAudioPath(relParam) {
   return { full: realFull, ext: path.extname(realFull).slice(1).toLowerCase() };
 }
 
+// 读取本地音频同名的 .lrc 歌词（用于背景歌词显示）
+function readLyric(relParam) {
+  const target = resolveAudioPath(relParam);
+  if (target.error === 'forbidden') return { ok: false, error: '路径不允许访问', code: 'FORBIDDEN' };
+  if (target.error) return { ok: false, error: '歌词不存在', code: 'NOT_FOUND' };
+  const dir = path.dirname(target.full);
+  const baseName = path.basename(target.full, path.extname(target.full));
+  const lrcPath = path.join(dir, baseName + '.lrc');
+  try {
+    const st = fs.statSync(lrcPath);
+    if (!st.isFile() || st.size > 1024 * 1024) return { ok: false, error: '歌词不存在', code: 'NOT_FOUND' };
+    return { ok: true, lyric: fs.readFileSync(lrcPath, 'utf8') };
+  } catch (_) {
+    return { ok: false, error: '歌词不存在', code: 'NOT_FOUND' };
+  }
+}
+
 // 删除本地音频及其同名字幕文件，并删除匹配的本地 MV
 function deleteAudio(relParam) {
   const target = resolveAudioPath(relParam);
@@ -156,5 +173,6 @@ module.exports = {
   parseTrackName,
   listPlaylists,
   resolveAudioPath,
+  readLyric,
   deleteAudio,
 };
