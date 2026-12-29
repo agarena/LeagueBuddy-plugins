@@ -11,6 +11,7 @@ const path = require('path');
 const config = require('./config.cjs');
 const { ensureDir } = require('./util.cjs');
 const { AUDIO_MIME_BY_EXT } = require('./media.cjs');
+const mvLibrary = require('./mv-library.cjs');
 
 const AUDIO_EXTS = Object.keys(AUDIO_MIME_BY_EXT);
 
@@ -114,6 +115,40 @@ function resolveAudioPath(relParam) {
   return { full: realFull, ext: path.extname(realFull).slice(1).toLowerCase() };
 }
 
+// 删除本地音频及其同名字幕文件，并删除匹配的本地 MV
+function deleteAudio(relParam) {
+  const target = resolveAudioPath(relParam);
+  if (target.error === 'forbidden') return { ok: false, error: '路径无效', code: 'FORBIDDEN' };
+  if (target.error) return { ok: false, error: '歌曲不存在', code: 'NOT_FOUND' };
+  const full = target.full;
+  const dir = path.dirname(full);
+  const fileName = path.basename(full);
+  const baseName = path.basename(fileName, path.extname(fileName));
+  const parsed = parseTrackName(fileName);
+  const removed = [];
+  try {
+    fs.unlinkSync(full);
+    removed.push(fileName);
+  } catch (_) {
+    return { ok: false, error: '删除失败（文件可能正在播放）', code: 'DELETE_FAILED' };
+  }
+  const sideExts = ['.lrc', '.srt', '.ass', '.vtt'];
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch (_) {}
+  for (const name of names) {
+    const ext = path.extname(name).toLowerCase();
+    if (!sideExts.includes(ext)) continue;
+    const b = path.basename(name, path.extname(name));
+    if (b !== baseName) continue;
+    try {
+      fs.unlinkSync(path.join(dir, name));
+      removed.push(name);
+    } catch (_) {}
+  }
+  const mvRemoved = mvLibrary.removeBySong(parsed.name, parsed.artist);
+  return { ok: true, removed, mvRemoved };
+}
+
 module.exports = {
   AUDIO_EXTS,
   rootDir,
@@ -121,4 +156,5 @@ module.exports = {
   parseTrackName,
   listPlaylists,
   resolveAudioPath,
+  deleteAudio,
 };
