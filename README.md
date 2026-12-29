@@ -93,7 +93,6 @@
   - Mineradio（GPL-3.0-only，作者 XxHuberrr）— https://github.com/XxHuberrr/Mineradio
   - Listen 1（MIT，Copyright (c) 2016 Listen 1）— https://github.com/listen1/listen1_chrome_extension ，许可证副本见 `plugins/mineradio-music/ui/app/LICENSE`
   - NeteaseCloudMusicApi 4.32.0（MIT，作者 binaryify）及其随包运行时依赖（axios、crypto-js、express、node-forge、qrcode、pac-proxy-agent 等，各包许可证见对应 `package.json`）
-  - Three.js r128（MIT）、gsap、music-tempo（许可证见 `plugins/mineradio-music/ui/vendor/music-tempo.LICENCE`）、qrcode（MIT）等前端/运行时组件
   - 第三方音乐服务声明见 `NOTICE.md`（本插件非任何音乐平台官方客户端）
 - **game-recorder-lite**：GPL-3.0-only，全文见 [`plugins/game-recorder-lite/LICENSE`](plugins/game-recorder-lite/LICENSE)；第三方声明见 [`plugins/game-recorder-lite/licenses/NOTICE.txt`](plugins/game-recorder-lite/licenses/NOTICE.txt)。随 Release 安装包附带的组件包括：
   - FFmpeg（GPL-3.0，`win64-gpl` 构建，静态链接 libx264 GPL-2.0-or-later），许可证全文见 [`plugins/game-recorder-lite/bin/LICENSE.txt`](plugins/game-recorder-lite/bin/LICENSE.txt)，精确版本、构建来源与对应源码下载地址见 [`plugins/game-recorder-lite/bin/ffmpeg-SOURCE.txt`](plugins/game-recorder-lite/bin/ffmpeg-SOURCE.txt)

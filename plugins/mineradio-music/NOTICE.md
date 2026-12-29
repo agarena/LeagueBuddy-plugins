@@ -41,9 +41,7 @@
 - **Listen 1** — MIT License，Copyright (c) 2016 Listen 1（前端资源位于 `ui/app/`，许可证见 `ui/app/LICENSE`）。
 - **NeteaseCloudMusicApi 4.32.0** — MIT License，作者 binaryify（`node_modules/NeteaseCloudMusicApi`）。随包附带其运行时依赖闭包（含 axios、crypto-js、express、node-forge、qrcode、pac-proxy-agent 等），各包许可证见对应 `package.json`。
 - **qrcode** — MIT License（随 NeteaseCloudMusicApi 依赖闭包附带；用于生成汽水登录二维码 data URL）。
-- **Three.js r128** — MIT License（原版前端资源 `ui/vendor/three.r128.min.js`）。
-- **gsap / music-tempo** — 原版前端资源随包保留，许可证见 `ui/vendor/music-tempo.LICENCE` 与对应包。
-- **pngjs**（仅开发脚本 `scripts/make-icon.cjs` 使用，随 NeteaseCloudMusicApi 依赖闭包附带）— MIT License。
+- **pngjs** — MIT License（随 NeteaseCloudMusicApi 依赖闭包附带，许可证见 `node_modules/pngjs/LICENSE`）。
 
 ## 第三方服务声明
 
