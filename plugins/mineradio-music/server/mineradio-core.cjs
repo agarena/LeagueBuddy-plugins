@@ -6,6 +6,7 @@
 // 所有落盘路径均来自 config.cjs（宿主注入的 data/ 与 cache/），不写插件目录外。
 
 const config = require('./config.cjs');
+const audioCache = require('./audio-cache.cjs');
 config.ensureBaseDirs();
 process.env.QISHUI_TOKEN_FILE = config.paths.qishuiTokenFile;
 process.env.QISHUI_QR_CONFIG_FILE = config.paths.qishuiQrConfigFile;
@@ -4420,19 +4421,41 @@ async function handleRequest(req, res, url) {
   if (pn === '/api/audio') {
     try {
       const audioUrl = url.searchParams.get('url');
+      const cacheProvider = String(url.searchParams.get('provider') || '').trim();
+      const cacheId = String(url.searchParams.get('id') || '').trim();
+      const cacheMeta = cacheProvider && cacheId ? {
+        provider: cacheProvider,
+        id: cacheId,
+        name: url.searchParams.get('name') || '',
+        artist: url.searchParams.get('artist') || '',
+        album: url.searchParams.get('album') || '',
+        cover: url.searchParams.get('cover') || '',
+        duration: Number(url.searchParams.get('duration')) || 0,
+      } : null;
+      if (cacheMeta) {
+        const hit = audioCache.getEntry(audioCache.makeKey(cacheMeta.provider, cacheMeta.id));
+        if (hit) {
+          audioCache.touch(hit.item.key);
+          audioCache.serveFile(req, res, hit.file, hit.item.contentType || audioContentTypeForUrl(audioUrl || '', ''));
+          return;
+        }
+      }
       if (!audioUrl) { res.writeHead(400); res.end('Missing url'); return; }
       const range = req.headers.range || '';
+      const cacheableRange = !range || /^bytes=0-/i.test(String(range).trim());
       if (audioUrl.includes('#auth=')) {
         const decrypted = await getQishuiDecryptedAudio(audioUrl);
         if (decrypted && decrypted.buffer) {
+          if (cacheMeta && cacheableRange) audioCache.saveBuffer(cacheMeta, decrypted.buffer, decrypted.contentType);
           sendAudioBuffer(res, decrypted.buffer, decrypted.contentType, range);
           return;
         }
       }
       const hdr = audioProxyHeadersFor(audioUrl, range);
       const up = await fetchWithTimeout(audioUrl, { headers: hdr }, 9000);
+      const contentType = audioContentTypeForUrl(audioUrl, up.headers.get('content-type'));
       const out = {
-        'Content-Type': audioContentTypeForUrl(audioUrl, up.headers.get('content-type')),
+        'Content-Type': contentType,
         'Access-Control-Allow-Origin': '*',
         'Accept-Ranges': 'bytes',
         'Cache-Control': 'no-store',
@@ -4442,23 +4465,77 @@ async function handleRequest(req, res, url) {
       res.writeHead(up.status, out);
       if (!up.body) { res.end(); return; }
       const reader = up.body.getReader();
+
+      // 缓存写入：无 Range 或 Range 从 0 开始、且上游返回完整文件时才缓存
+      let cacheSession = null;
+      let expectedBytes = null;
+      if (cacheMeta && cacheableRange && (up.status === 200 || up.status === 206)) {
+        let canCache = true;
+        if (up.status === 206) {
+          const cm = /^bytes\s+(\d+)-(\d+)\/(\d+)$/i.exec(String(cr || '').trim());
+          if (!cm || Number(cm[1]) !== 0) canCache = false;
+          else expectedBytes = Number(cm[3]);
+        } else if (cl && Number.isFinite(Number(cl))) {
+          expectedBytes = Number(cl);
+        }
+        if (canCache) {
+          try { cacheSession = audioCache.beginWrite(cacheMeta, contentType); } catch (_) { cacheSession = null; }
+        }
+      }
+
       let clientClosed = false;
       const closeReader = () => {
         clientClosed = true;
-        try { Promise.resolve(reader.cancel()).catch(() => {}); } catch (_) {}
+        if (!cacheSession) {
+          try { Promise.resolve(reader.cancel()).catch(() => {}); } catch (_) {}
+        }
       };
       res.once('close', closeReader);
+      let streamError = null;
       try {
-        while (!clientClosed) {
+        while (true) {
+          if (clientClosed && !cacheSession) break;
           const c = await readStreamChunkWithTimeout(reader, 12000);
           if (c.done) break;
-          res.write(c.value);
+          if (!clientClosed && !res.writableEnded) {
+            try { res.write(c.value); } catch (_) { clientClosed = true; }
+          }
+          if (cacheSession && !cacheSession.writeError) {
+            try {
+              if (!cacheSession.stream.write(c.value)) {
+                await new Promise((resolve) => {
+                  const ws = cacheSession.stream;
+                  let settled = false;
+                  const done = () => {
+                    if (settled) return;
+                    settled = true;
+                    ws.removeListener('drain', done);
+                    ws.removeListener('close', done);
+                    ws.removeListener('error', done);
+                    resolve();
+                  };
+                  ws.once('drain', done);
+                  ws.once('close', done);
+                  ws.once('error', done);
+                });
+              }
+            } catch (_) {
+              cacheSession.writeError = true;
+            }
+          }
         }
+      } catch (err) {
+        streamError = err;
       } finally {
         res.removeListener('close', closeReader);
-        if (clientClosed) {
-          try { await reader.cancel(); } catch (_) {}
-        }
+      }
+      if (cacheSession) {
+        if (streamError || cacheSession.writeError) audioCache.discardWrite(cacheSession);
+        else await audioCache.finishWrite(cacheSession, expectedBytes);
+      }
+      if (streamError) {
+        try { await reader.cancel(); } catch (_) {}
+        throw streamError;
       }
       if (clientClosed) return;
       res.end();
@@ -4572,9 +4649,62 @@ function setHostRequest(fn) {
   qishuiHostAuth.configure({ getConfig: () => qishuiQrLogin._test.getConfig(), updateConfig: (patch) => qishuiQrLogin._test.updateConfig(patch) });
 }
 
+// ---------- 下载：按平台解析音频地址（复用播放解析逻辑） ----------
+async function resolveDownloadSource(body) {
+  body = body && typeof body === 'object' ? body : {};
+  const provider = String(body.provider || '').trim().toLowerCase();
+  const id = String(body.id != null ? body.id : '').trim();
+  const quality = String(body.quality || '');
+  if (provider === 'netease') {
+    const loginInfo = await getPlaybackLoginInfo();
+    const matchHints = {
+      name: String(body.title || ''),
+      artist: String(body.artist || ''),
+      album: String(body.album || ''),
+      duration: body.duration != null ? String(body.duration) : '',
+    };
+    const info = await handleSongUrl(id, loginInfo, quality, matchHints);
+    return { url: info && info.url ? String(info.url) : '', info: info || null };
+  }
+  if (provider === 'qq') {
+    const mid = String(body.mid || body.id || '').trim();
+    const mediaMid = String(body.mediaMid || body.media_mid || '').trim();
+    const hints = {
+      vipRequired: body.vipRequired || '',
+      needVip: body.needVip || '',
+      onlyVipPlayable: body.onlyVipPlayable || '',
+      privilege: body.privilege || '',
+      fee: body.fee || '',
+    };
+    const info = await handleQQSongUrl(mid, mediaMid, quality, hints);
+    return { url: info && info.url ? String(info.url) : '', info: info || null };
+  }
+  if (provider === 'qishui') {
+    const opts = {
+      id,
+      quality,
+      vipRequired: body.vipRequired || '',
+      needVip: body.needVip || '',
+      onlyVipPlayable: body.onlyVipPlayable || '',
+      privilege: body.privilege || '',
+      fee: body.fee || '',
+    };
+    const info = await handleQishuiSongUrl(opts, qishuiCookie);
+    return { url: info && info.url ? String(info.url) : '', info: info || null };
+  }
+  const err = new Error('不支持的平台：' + (provider || '(空)'));
+  err.code = 'UNSUPPORTED_PROVIDER';
+  err.statusCode = 400;
+  throw err;
+}
+
 module.exports = {
   handleRequest,
   setHostRequest,
+  resolveDownloadSource,
+  getQishuiDecryptedAudio,
+  audioProxyHeadersFor,
+  audioContentTypeForUrl,
   saveNeteaseCookieInput,
   saveQQCookieInput,
   logoutNetease,

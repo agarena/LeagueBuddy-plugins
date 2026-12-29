@@ -190,15 +190,165 @@
       this.load(idx);
     }
 
+    // 恢复队列：停在指定曲目、进度 0、不创建 Howl（保持暂停、不自动出声）
+    restoreQueue(list, index) {
+      if (!Array.isArray(list) || !list.length) return false;
+      try {
+        this.stopAll();
+      } catch (_) {}
+      if (window.Howler && typeof Howler.unload === 'function') Howler.unload();
+      this.playlist = list.map((audio) => ({
+        ...audio,
+        disabled: false,
+        howl: null,
+      }));
+      const i = Number(index);
+      this.index =
+        Number.isFinite(i) && i >= 0 && i < this.playlist.length
+          ? Math.floor(i)
+          : 0;
+      this._random_playlist = [];
+      this.sendPlaylistEvent();
+      this.sendLoadEvent();
+      this.sendPlayingEvent('restored');
+      return true;
+    }
+
+    // 优先恢复上次歌单/曲目（current-playing / player-settings / mineradio-last-playback-v1），
+    // 没有记录时退回缓存音乐队列；都没有则返回 false（保持空态）
+    restoreSession() {
+      if (this.playlist.length) return Promise.resolve(true);
+      if (this._restorePromise) return this._restorePromise;
+      const waitReady =
+        window.LB && LB.ready && typeof LB.ready.then === 'function'
+          ? Promise.resolve(LB.ready).catch(() => LB)
+          : Promise.resolve(window.LB || null);
+      this._restorePromise = waitReady
+        .then(() => {
+          if (this.playlist.length) return true;
+          if (this.restoreFromSaved()) return true;
+          return this.restoreFromCache();
+        })
+        .catch(() => false)
+        .then((result) => {
+          this._restorePromise = null;
+          return result;
+        });
+      return this._restorePromise;
+    }
+
+    restoreFromSaved() {
+      try {
+        const saved = localStorage.getObject('current-playing');
+        if (Array.isArray(saved) && saved.length) {
+          const list = saved
+            .filter(
+              (t) =>
+                t &&
+                typeof t === 'object' &&
+                t.id !== undefined &&
+                t.id !== null &&
+                t.id !== ''
+            )
+            .map((t) => ({ ...t }));
+          if (list.length) {
+            let idx = 0;
+            const settings = localStorage.getObject('player-settings');
+            if (
+              settings &&
+              settings.nowplaying_track_id !== undefined &&
+              settings.nowplaying_track_id !== null
+            ) {
+              const found = list.findIndex(
+                (t) => String(t.id) === String(settings.nowplaying_track_id)
+              );
+              if (found >= 0) idx = found;
+            }
+            return this.restoreQueue(list, idx);
+          }
+        }
+        const snap = localStorage.getObject('mineradio-last-playback-v1');
+        if (snap && typeof snap === 'object' && !Array.isArray(snap)) {
+          const mapTrack =
+            window.LB && typeof LB.backendTrackToListen1 === 'function'
+              ? LB.backendTrackToListen1
+              : null;
+          if (mapTrack) {
+            let queue = Array.isArray(snap.queue)
+              ? snap.queue.map((t) => mapTrack(t)).filter(Boolean)
+              : [];
+            const current = snap.current ? mapTrack(snap.current) : null;
+            if (current && !queue.some((t) => t.id === current.id)) {
+              queue.unshift(current);
+            }
+            if (queue.length) {
+              let idx = Number(snap.currentIdx);
+              if (!Number.isFinite(idx) || idx < 0 || idx >= queue.length) {
+                idx = current
+                  ? queue.findIndex((t) => t.id === current.id)
+                  : 0;
+              }
+              if (!Number.isFinite(idx) || idx < 0) idx = 0;
+              return this.restoreQueue(queue, idx);
+            }
+          }
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    restoreFromCache() {
+      if (!window.LB || typeof LB.api !== 'function') {
+        return Promise.resolve(false);
+      }
+      return LB.api('/api/cache/audio')
+        .then((data) => {
+          if (this.playlist.length) return true;
+          const items = data && Array.isArray(data.items) ? data.items : [];
+          const list = items
+            .map((item) => {
+              if (!item || !item.key) return null;
+              const key = String(item.key);
+              const cover = String(item.cover || '');
+              return {
+                id: `cache:${key}`,
+                title: String(item.name || item.title || key),
+                artist: String(item.artist || ''),
+                artist_id: '',
+                album: String(item.album || ''),
+                album_id: '',
+                source: 'cache',
+                provider: 'cache',
+                source_url: '',
+                img_url:
+                  window.LB && typeof LB.coverUrl === 'function'
+                    ? LB.coverUrl(cover)
+                    : cover,
+                lbCover: cover,
+                duration: Number(item.duration) || 0,
+                fee: 0,
+                cacheKey: key,
+                disabled: false,
+              };
+            })
+            .filter(Boolean);
+          if (!list.length) return false;
+          return this.restoreQueue(list, 0);
+        })
+        .catch(() => false);
+    }
+
     /**
      * Play a song in the playlist.
      * @param  {Number} index Index of the song in the playlist
      * (leave empty to play the first or current).
      */
     play(idx) {
+      if (!this.playlist.length) return;
       this.load(idx);
 
       const data = this.playlist[this.index];
+      if (!data) return;
       if (!data.howl || !this._media_uri_list[data.id]) {
         this.retrieveMediaUrl(this.index, true);
       } else {
@@ -286,12 +436,14 @@
                 album: `Listen 1  •  ${(
                   self.currentAudio.album || '<???>'
                 ).padEnd(100)}`,
-                artwork: [
-                  {
-                    src: self.currentAudio.img_url,
-                    sizes: '500x500',
-                  },
-                ],
+                artwork: self.currentAudio.img_url
+                  ? [
+                      {
+                        src: self.currentAudio.img_url,
+                        sizes: '500x500',
+                      },
+                    ]
+                  : [],
               });
             }
             self.currentAudio.disabled = false;
@@ -379,6 +531,7 @@
      * @param  {String} direction 'next' or 'prev'.
      */
     skip(direction) {
+      if (!this.playlist.length) return;
       Howler.unload();
       // Get the next track based on the direction of the track.
       const nextIndexFn = (idx) => {

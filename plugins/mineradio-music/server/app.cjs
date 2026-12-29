@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const config = require('./config.cjs');
+const libraryApi = require('./library-api.cjs');
 const {
   UA,
   ensureDir,
@@ -186,6 +187,9 @@ function createService({ dataDir, cacheDir, pluginDir, hostRequest, log, api }) 
   ensureDir(config.paths.lyricsCacheDir);
   ensureDir(config.paths.imagesCacheDir);
   ensureDir(config.paths.neteaseTmpDir);
+  ensureDir(config.paths.localMusicDir);
+  ensureDir(config.paths.downloadsDir);
+  ensureDir(config.paths.audioCacheDir);
   const anonToken = path.join(config.paths.neteaseTmpDir, 'anonymous_token');
   try {
     if (!fs.existsSync(anonToken)) fs.writeFileSync(anonToken, '', 'utf8');
@@ -667,6 +671,7 @@ function createService({ dataDir, cacheDir, pluginDir, hostRequest, log, api }) 
       return true;
     }
     if (await handlePlayerApi(req, res, url)) return true;
+    if (await libraryApi.handle(req, res, url)) return true;
     if (pn === '/api/image') {
       await handleLegacyImage(req, res, url);
       return true;
@@ -812,6 +817,9 @@ function createService({ dataDir, cacheDir, pluginDir, hostRequest, log, api }) 
       ensureDir(config.paths.lyricsCacheDir);
       ensureDir(config.paths.imagesCacheDir);
       ensureDir(config.paths.neteaseTmpDir);
+      ensureDir(config.paths.localMusicDir);
+      ensureDir(config.paths.downloadsDir);
+      ensureDir(config.paths.audioCacheDir);
       const anon = path.join(config.paths.neteaseTmpDir, 'anonymous_token');
       if (!fs.existsSync(anon)) fs.writeFileSync(anon, '', 'utf8');
     } catch (err) {

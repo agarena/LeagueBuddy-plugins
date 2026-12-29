@@ -32,6 +32,9 @@ const paths = {
   lyricsCacheDir: path.join(cacheDir, 'lyrics'),
   imagesCacheDir: path.join(cacheDir, 'images'),
   neteaseTmpDir: path.join(cacheDir, 'netease-tmp'),
+  localMusicDir: path.join(dataDir, 'local-music'),
+  downloadsDir: path.join(dataDir, 'downloads'),
+  audioCacheDir: path.join(cacheDir, 'audio'),
 };
 
 function ensureDir(dir) {
@@ -47,6 +50,9 @@ function ensureBaseDirs() {
   ensureDir(paths.lyricsCacheDir);
   ensureDir(paths.imagesCacheDir);
   ensureDir(paths.neteaseTmpDir);
+  ensureDir(paths.localMusicDir);
+  ensureDir(paths.downloadsDir);
+  ensureDir(paths.audioCacheDir);
   const anonToken = path.join(paths.neteaseTmpDir, 'anonymous_token');
   try {
     if (!fs.existsSync(anonToken)) fs.writeFileSync(anonToken, '', 'utf8');

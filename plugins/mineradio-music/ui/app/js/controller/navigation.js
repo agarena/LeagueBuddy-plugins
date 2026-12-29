@@ -3,7 +3,7 @@
 /* eslint-disable no-shadow */
 /* eslint-disable no-unused-vars */
 /* eslint-disable no-param-reassign */
-/* global angular notyf i18next MediaService l1Player hotkeys isElectron GithubClient lastfm */
+/* global angular notyf i18next MediaService l1Player hotkeys isElectron GithubClient lastfm LB */
 // control main view of page, it can be called any place
 angular.module('listenone').controller('NavigationController', [
   '$scope',
@@ -50,6 +50,125 @@ angular.module('listenone').controller('NavigationController', [
       } else {
         $scope.showTag(5, { platform });
       }
+    };
+
+    // -----------------------------------------------------------------------
+    // 本地音乐分类：缓存音乐（/api/cache/audio）+ 本地文件夹歌单（/api/local/playlists）
+    // -----------------------------------------------------------------------
+    $scope.lbLocalOpen = false;
+    $scope.lbLocalRoot = '';
+    $scope.lbLocalPlaylists = [];
+    $scope.lbCacheCount = 0;
+    $scope.lbLocalLoading = false;
+
+    $scope.isLocalListId = (listId) => {
+      const id = String(listId || '');
+      return id === 'lmlcache' || id.indexOf('lmlocal_') === 0;
+    };
+    $scope.localPlaylistId = (pl) =>
+      `lmlocal_${encodeURIComponent(String((pl && pl.id) || ''))}`;
+    $scope.isCurrentList = (listId) =>
+      $scope.window_type === 'list' &&
+      `/playlist?list_id=${listId}` === $scope.getCurrentUrl();
+    $scope.isLocalCategoryActive = () => {
+      const url = $scope.getCurrentUrl() || '';
+      return (
+        $scope.window_type === 'list' &&
+        (url.indexOf('/playlist?list_id=lmlcache') === 0 ||
+          url.indexOf('/playlist?list_id=lmlocal_') === 0)
+      );
+    };
+    $scope.loadLocalCategory = () => {
+      if (typeof LB === 'undefined' || !LB || typeof LB.api !== 'function') {
+        return;
+      }
+      $scope.lbLocalLoading = true;
+      Promise.all([
+        LB.api('/api/local/playlists').catch(() => null),
+        LB.api('/api/cache/audio').catch(() => null),
+      ]).then(
+        (res) => {
+          const localData = res[0];
+          const cacheData = res[1];
+          $scope.$evalAsync(() => {
+            $scope.lbLocalRoot = (localData && localData.root) || '';
+            const list =
+              localData && Array.isArray(localData.playlists)
+                ? localData.playlists.filter(Boolean)
+                : [];
+            list.sort((a, b) =>
+              String(a.name || '').localeCompare(String(b.name || ''), 'zh-CN')
+            );
+            $scope.lbLocalPlaylists = list;
+            $scope.lbCacheCount =
+              cacheData && Array.isArray(cacheData.items)
+                ? cacheData.items.length
+                : 0;
+            $scope.lbLocalLoading = false;
+          });
+        },
+        () => {
+          $scope.$evalAsync(() => {
+            $scope.lbLocalLoading = false;
+          });
+        }
+      );
+    };
+    $scope.toggleLocalCategory = () => {
+      $scope.lbLocalOpen = !$scope.lbLocalOpen;
+      if ($scope.lbLocalOpen) $scope.loadLocalCategory();
+    };
+    $scope.showCachePlaylist = () => {
+      $scope.showPlaylist('lmlcache', false);
+    };
+    $scope.showLocalFolderPlaylist = (pl) => {
+      if (!pl) return;
+      $scope.showPlaylist($scope.localPlaylistId(pl), false);
+    };
+    $scope.clearCacheMusic = (event) => {
+      if (event && typeof event.stopPropagation === 'function') {
+        event.stopPropagation();
+      }
+      if (typeof LB === 'undefined' || !LB || typeof LB.api !== 'function') {
+        return;
+      }
+      LB.api('/api/cache/audio/clear', { method: 'POST' }).then(
+        (res) => {
+          const removed = res && res.removed != null ? res.removed : '';
+          notyf.success(
+            `已清空缓存${removed !== '' ? `（${removed} 首）` : ''}`
+          );
+          $scope.loadLocalCategory();
+          if ($scope.isCurrentList('lmlcache')) {
+            $scope.refreshCurrentPlaylist();
+          }
+        },
+        (err) => {
+          notyf.warning(
+            `清空缓存失败：${(err && (err.message || err.code)) || '未知错误'}`
+          );
+        }
+      );
+    };
+    $scope.refreshCurrentPlaylist = () => {
+      const url = $scope.getCurrentUrl();
+      if (!url || url === '/now_playing') return;
+      let listId = '';
+      try {
+        listId = new URL(url, window.location).searchParams.get('list_id') || '';
+      } catch (_) {
+        const m = /[?&]list_id=([^&]*)/.exec(url);
+        listId = m ? decodeURIComponent(m[1]) : '';
+      }
+      if (!listId) return;
+      MediaService.getPlaylist(listId, false).success((data) => {
+        $scope.$evalAsync(() => {
+          const d = data || {};
+          const info = d.info || {};
+          $scope.songs = Array.isArray(d.tracks) ? d.tracks : [];
+          $scope.playlist_title = info.title || $scope.playlist_title;
+        });
+      });
     };
 
     // tag
@@ -119,6 +238,7 @@ angular.module('listenone').controller('NavigationController', [
           $scope.playlist_source_url = info.source_url || '';
           $scope.is_mine = String(info.id || '').slice(0, 2) === 'my';
           $scope.is_local = String(info.id || '').slice(0, 2) === 'lm';
+          $scope.is_lb_local = $scope.isLocalListId(listId);
         });
         $timeout(() => {
           const browser = document.getElementsByClassName('browser')[0];
@@ -217,6 +337,7 @@ angular.module('listenone').controller('NavigationController', [
           $scope.list_id = info.id || '';
           $scope.is_mine = String(info.id || '').slice(0, 2) === 'my';
           $scope.is_local = String(info.id || '').slice(0, 2) === 'lm';
+          $scope.is_lb_local = $scope.isLocalListId(listId);
           $scope.window_type = 'list';
 
           MediaService.queryPlaylist(info.id || '', 'favorite').success((res) => {
@@ -366,6 +487,7 @@ angular.module('listenone').controller('NavigationController', [
       );
     };
     $scope.onPlaylistSongDrop = (list_id, song, data, dataType, direction) => {
+      if ($scope.isLocalListId(list_id)) return;
       if (dataType === 'application/listen1-song') {
         // insert song
         MediaService.insertTrackToMyPlaylist(
@@ -397,6 +519,15 @@ angular.module('listenone').controller('NavigationController', [
     $scope.addAndPlay = (song) => {
       l1Player.addTrack(song);
       l1Player.playById(song.id);
+    };
+
+    // 本地/缓存歌单：点击曲目行（非链接区域）即入队并播放
+    $scope.onLocalSongClick = ($event, song) => {
+      const target = $event && $event.target;
+      if (target && typeof target.closest === 'function' && target.closest('a')) {
+        return;
+      }
+      $scope.addAndPlay(song);
     };
 
     $scope.addMyPlaylist = (option_id, song) => {

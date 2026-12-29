@@ -50,6 +50,8 @@
     if (s.indexOf('netrack_') === 0) return { provider: 'netease', id: s.slice(8) };
     if (s.indexOf('qqtrack_') === 0) return { provider: 'qq', id: s.slice(8) };
     if (s.indexOf('qstrack_') === 0) return { provider: 'qishui', id: s.slice(8) };
+    if (s.indexOf('local:') === 0) return { provider: 'local', id: s };
+    if (s.indexOf('cache:') === 0) return { provider: 'cache', id: s.slice(6) };
     return null;
   }
 
@@ -58,15 +60,72 @@
     if (p === 'qq') return 'qq';
     if (p === 'qishui') return 'qishui';
     if (p === 'netease') return 'netease';
+    if (p === 'local') return 'local';
+    if (p === 'cache') return 'cache';
     return '';
+  }
+
+  function decodeLocalPath(id) {
+    var s = String(id || '');
+    if (s.indexOf('local:') !== 0) return '';
+    try { return decodeURIComponent(s.slice(6)); } catch (_) { return s.slice(6); }
   }
 
   function trackToBackend(track) {
     if (!track || typeof track !== 'object') return null;
     var parsed = parseListen1Id(track.id);
-    var provider = parsed ? parsed.provider : normalizeProvider(track.source);
+    var provider =
+      normalizeProvider(track.provider) ||
+      normalizeProvider(track.source) ||
+      (parsed ? parsed.provider : '');
     if (!provider) return null;
-    var id = parsed ? parsed.id : String(track.providerSongId || track.id || '');
+
+    if (provider === 'local') {
+      var localPath = String(track.localPath || decodeLocalPath(track.id) || '');
+      var localId = String(track.id || '');
+      if (localId.indexOf('local:') !== 0) {
+        if (!localPath) return null;
+        localId = 'local:' + encodeURIComponent(localPath);
+      }
+      if (!localPath) localPath = decodeLocalPath(localId);
+      if (!localPath) return null;
+      return {
+        provider: 'local',
+        source: 'local',
+        id: localId,
+        name: String(track.title || track.name || ''),
+        artist: String(track.artist || ''),
+        album: String(track.album || ''),
+        cover: '',
+        duration: Number(track.duration) || 0,
+        localPath: localPath,
+      };
+    }
+
+    if (provider === 'cache') {
+      var cacheKey = String(track.cacheKey || '');
+      var cacheId = String(track.id || '');
+      if (!cacheKey) {
+        cacheKey = cacheId.indexOf('cache:') === 0 ? cacheId.slice(6) : cacheId;
+      }
+      if (!cacheKey) return null;
+      var cacheCover = track.lbCover != null ? String(track.lbCover) : String(track.img_url || '');
+      return {
+        provider: 'cache',
+        source: 'cache',
+        id: cacheKey,
+        name: String(track.title || track.name || ''),
+        artist: String(track.artist || ''),
+        album: String(track.album || ''),
+        cover: cacheCover,
+        duration: Number(track.duration) || 0,
+        cacheKey: cacheKey,
+      };
+    }
+
+    var id = parsed && parsed.provider === provider
+      ? parsed.id
+      : String(track.providerSongId || track.id || '');
     if (!id) return null;
     var mid = provider === 'qq' ? String(track.mid || id) : '';
     var cover = track.lbCover != null ? String(track.lbCover) : String(track.img_url || '');
@@ -87,7 +146,60 @@
 
   function backendTrackToListen1(t) {
     if (!t || typeof t !== 'object') return null;
-    var provider = normalizeProvider(t.provider) || 'netease';
+    var provider = normalizeProvider(t.provider) || normalizeProvider(t.source) || 'netease';
+
+    if (provider === 'local') {
+      var localPath = String(t.localPath || decodeLocalPath(t.id) || '');
+      var localId = String(t.id || '');
+      if (localId.indexOf('local:') !== 0) {
+        if (!localPath) return null;
+        localId = 'local:' + encodeURIComponent(localPath);
+      }
+      if (!localPath) localPath = decodeLocalPath(localId);
+      if (!localPath) return null;
+      var localCover = String(t.cover || '');
+      return {
+        id: localId,
+        title: String(t.name || t.title || localPath),
+        artist: String(t.artist || ''),
+        artist_id: '',
+        album: String(t.album || ''),
+        album_id: '',
+        source: 'local',
+        provider: 'local',
+        source_url: '',
+        img_url: LB.coverUrl(localCover),
+        lbCover: localCover,
+        duration: Number(t.duration) || 0,
+        fee: 0,
+        localPath: localPath,
+        disabled: false,
+      };
+    }
+
+    if (provider === 'cache') {
+      var cacheKey = String(t.cacheKey || t.id || '');
+      if (!cacheKey) return null;
+      var cacheCoverRaw = String(t.cover || '');
+      return {
+        id: 'cache:' + cacheKey,
+        title: String(t.name || t.title || ''),
+        artist: String(t.artist || ''),
+        artist_id: '',
+        album: String(t.album || ''),
+        album_id: '',
+        source: 'cache',
+        provider: 'cache',
+        source_url: '',
+        img_url: LB.coverUrl(cacheCoverRaw),
+        lbCover: cacheCoverRaw,
+        duration: Number(t.duration) || 0,
+        fee: 0,
+        cacheKey: cacheKey,
+        disabled: false,
+      };
+    }
+
     var id = String(t.id != null ? t.id : (t.mid || ''));
     if (!id) return null;
     var prefix = provider === 'qq' ? 'qqtrack_' : (provider === 'qishui' ? 'qstrack_' : 'netrack_');
@@ -117,6 +229,10 @@
     if (provider === 'qishui') track.providerSongId = id;
     return track;
   }
+
+  // 供 player_thread 恢复 mineradio-last-playback-v1 快照时复用
+  LB.trackToBackend = trackToBackend;
+  LB.backendTrackToListen1 = backendTrackToListen1;
 
   function mapPlayModeFromPlayer(mode) {
     if (mode === 1 || mode === 'one' || mode === 'single') return 'single';
@@ -397,16 +513,11 @@
     }, 50);
   }
 
-  function resumeTrackAt(idx, posMs) {
+  // 等 Howl 真正加载完成且播放锁释放后再 seek/补 play，避免加载期调用把 Howler 队列打乱
+  function seekWhenReady(trackId, posMs, play) {
     var tp = window.threadPlayer;
-    if (!tp || !tp.playlist[idx]) return;
-    var trackId = tp.playlist[idx].id;
-    pendingSeek = { id: trackId, posMs: Math.max(0, posMs), play: true, at: Date.now() };
-    try {
-      tp.play(idx);
-    } catch (_) {
-      try { tp.load(idx); } catch (_) {}
-    }
+    if (!tp) return;
+    pendingSeek = { id: trackId, posMs: Math.max(0, posMs), play: !!play, at: Date.now() };
     var tries = 0;
     var timer = setInterval(function () {
       if (!pendingSeek || pendingSeek.id !== trackId) {
@@ -417,13 +528,21 @@
       var h = null;
       try { cur = tp.currentAudio; h = tp.currentHowl; } catch (_) {}
       if (h && cur && cur.id === trackId) {
-        try { h.seek(Math.max(0, pendingSeek.posMs / 1000)); } catch (_) {}
-        try { if (!tp.playing) h.play(); } catch (_) {}
-        clearInterval(timer);
-        pendingSeek = null;
-        return;
-      }
-      if (cur && cur.id !== trackId && tries > 5) {
+        var state = '';
+        var locked = false;
+        try { state = typeof h.state === 'function' ? h.state() : 'loaded'; } catch (_) {}
+        try { locked = !!h._playLock; } catch (_) {}
+        if (state === 'loaded' && !locked) {
+          var wasPlaying = !!tp.playing;
+          try { h.seek(Math.max(0, pendingSeek.posMs / 1000)); } catch (_) {}
+          if (pendingSeek.play && !wasPlaying && !tp.playing) {
+            try { h.play(); } catch (_) {}
+          }
+          clearInterval(timer);
+          pendingSeek = null;
+          return;
+        }
+      } else if (cur && cur.id !== trackId && tries > 5) {
         clearInterval(timer);
         pendingSeek = null;
         return;
@@ -434,6 +553,18 @@
         pendingSeek = null;
       }
     }, 80);
+  }
+
+  function resumeTrackAt(idx, posMs) {
+    var tp = window.threadPlayer;
+    if (!tp || !tp.playlist[idx]) return;
+    var trackId = tp.playlist[idx].id;
+    seekWhenReady(trackId, posMs, true);
+    try {
+      tp.play(idx);
+    } catch (_) {
+      try { tp.load(idx); } catch (_) {}
+    }
   }
 
   function applyRemoteState(state, opts) {
@@ -536,11 +667,8 @@
         if (!queue.length) {
           pendingSeek = null;
         } else if (tp.currentAudio && tp.currentAudio.id === currentId && tp.currentHowl) {
-          pendingSeek = null;
-          try { tp.currentHowl.seek(posMs / 1000); } catch (_) {}
-          if (shouldPlay) {
-            try { if (!tp.playing) tp.currentHowl.play(); } catch (_) {}
-          } else {
+          seekWhenReady(currentId, posMs, shouldPlay);
+          if (!shouldPlay) {
             try { if (tp.playing) tp.pause(); } catch (_) {}
           }
         } else if (shouldPlay) {

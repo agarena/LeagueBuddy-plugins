@@ -293,12 +293,21 @@
     return LB.base + '/api/cover?url=' + encodeURIComponent(url) + '&token=' + encodeURIComponent(LB.token);
   };
   // 后端返回的远程音频地址 -> 本地 /api/audio 代理（CSP media-src 只允许本地地址）
-  LB.audioUrl = function (url) {
+  // meta 可选：{ provider, id, name, artist, album, cover, duration }，供后端写入音频缓存索引
+  LB.audioUrl = function (url, meta) {
     if (!url || typeof url !== 'string') return '';
     if (!/^https?:\/\//i.test(url)) return url;
     if (!LB.base || !LB.token) return url;
     if (url.indexOf(LB.base) === 0) return appendToken(url);
-    return LB.base + '/api/audio?url=' + encodeURIComponent(url) + '&token=' + encodeURIComponent(LB.token);
+    var result = LB.base + '/api/audio?url=' + encodeURIComponent(url) + '&token=' + encodeURIComponent(LB.token);
+    if (meta && typeof meta === 'object') {
+      ['provider', 'id', 'name', 'artist', 'album', 'cover', 'duration'].forEach(function (k) {
+        var v = meta[k];
+        if (v === undefined || v === null || v === '') return;
+        result += '&' + k + '=' + encodeURIComponent(String(v));
+      });
+    }
+    return result;
   };
 
   // ---------------------------------------------------------------------------

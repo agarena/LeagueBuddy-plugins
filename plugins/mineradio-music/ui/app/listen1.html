@@ -390,16 +390,6 @@
                         </div>
                         <ul class="nav masthead-nav">
                           <li
-                            ng-if="!isChrome"
-                            ng-click="showPlaylist('lmplaylist_reserve')"
-                            ng-class="{ 'active':window_type=='list' && ( '/playlist?list_id=lmplaylist_reserve' === getCurrentUrl() ) }"
-                          >
-                            <div class="sidebar-block">
-                              <span class="icon li-featured-list"></span
-                              ><a>{{_LOCAL_MUSIC}}</a>
-                            </div>
-                          </li>
-                          <li
                             ng-click="openPlatform('netease')"
                             ng-class="{ 'active':(current_tag==6 && is_login('netease') && tag_params.platform=='netease') && (window_url_stack.length ==0) }"
                           >
@@ -407,7 +397,7 @@
                               <svg class="feather">
                                 <use href="#globe"></use>
                               </svg>
-                              <a>{{is_login('netease') ? _MY_NETEASE : _NETEASE_MUSIC}}</a>
+                              <a>{{_NETEASE_MUSIC}}</a>
                             </div>
                           </li>
                           <li
@@ -418,7 +408,7 @@
                               <svg class="feather">
                                 <use href="#globe"></use>
                               </svg>
-                              <a>{{is_login('qq') ? _MY_QQ : _QQ_MUSIC}}</a>
+                              <a>{{_QQ_MUSIC}}</a>
                             </div>
                           </li>
                           <li
@@ -429,10 +419,75 @@
                               <svg class="feather">
                                 <use href="#globe"></use>
                               </svg>
-                              <a>{{is_login('qishui') ? _MY_QISHUI : _QISHUI_MUSIC}}</a>
+                              <a>{{_QISHUI_MUSIC}}</a>
+                            </div>
+                          </li>
+                          <li
+                            ng-click="toggleLocalCategory()"
+                            ng-class="{ 'active': isLocalCategoryActive() }"
+                          >
+                            <div class="sidebar-block">
+                              <span class="icon li-featured-list"></span>
+                              <a>本地</a>
                             </div>
                           </li>
                         </ul>
+                        <div class="lb-local-panel" ng-if="lbLocalOpen">
+                          <div class="lb-local-hint">
+                            <div
+                              class="lb-local-root"
+                              title="{{lbLocalRoot}}"
+                            >
+                              {{lbLocalRoot || '本地音乐目录未就绪'}}
+                            </div>
+                            <div class="lb-local-tip">
+                              把音乐文件放进该目录，每个子文件夹就是一个歌单；不支持嵌套文件夹
+                            </div>
+                          </div>
+                          <ul class="nav masthead-nav lb-local-list">
+                            <li
+                              ng-class="{ 'active': isCurrentList('lmlcache') }"
+                              ng-click="showCachePlaylist()"
+                            >
+                              <div class="sidebar-block lb-local-cache-row">
+                                <svg class="feather">
+                                  <use href="#disc"></use>
+                                </svg>
+                                <a
+                                  >缓存音乐<span
+                                    class="lb-cache-count"
+                                    ng-if="lbCacheCount > 0"
+                                    >（{{lbCacheCount}}）</span
+                                  ></a
+                                >
+                                <span
+                                  class="lb-cache-clear"
+                                  ng-click="clearCacheMusic($event)"
+                                  title="清空缓存"
+                                  >清空</span
+                                >
+                              </div>
+                            </li>
+                            <li
+                              ng-repeat="pl in lbLocalPlaylists track by $index"
+                              ng-class="{ 'active': isCurrentList(localPlaylistId(pl)) }"
+                              ng-click="showLocalFolderPlaylist(pl)"
+                            >
+                              <div class="sidebar-block">
+                                <svg class="feather">
+                                  <use href="#disc"></use>
+                                </svg>
+                                <a title="{{pl.name}}">{{pl.name}}</a>
+                              </div>
+                            </li>
+                          </ul>
+                          <div
+                            class="lb-local-empty"
+                            ng-if="!lbLocalLoading && !lbLocalPlaylists.length"
+                          >
+                            暂无本地歌单
+                          </div>
+                        </div>
                         <div class="menu-title" ng-init="loadMyPlaylist();">
                           <div class="title">{{_CREATED_PLAYLIST}}</div>
                           <svg class="feather icon" ng-click="showDialog(5)">
@@ -1574,7 +1629,7 @@
                                   </div>
                                   <div
                                     class="playlist-button clone-button"
-                                    ng-show="is_local"
+                                    ng-show="is_local && !is_lb_local"
                                     ng-click="addLocalMusic(list_id)"
                                   >
                                     <div class="play-list">
@@ -1657,6 +1712,18 @@
                               </div>
                             </div>
     
+                            <div
+                              class="lb-empty-hint"
+                              ng-if="is_lb_local && songs.length == 0"
+                            >
+                              <span ng-if="list_id === 'lmlcache'"
+                                >缓存为空：播放平台歌曲后会自动缓存到这里</span
+                              >
+                              <span ng-if="list_id !== 'lmlcache'"
+                                >该本地歌单暂无歌曲，请把音乐文件放进上面的目录</span
+                              >
+                            </div>
+    
                             <ul class="detail-songlist">
                               <div class="playlist-search">
                                 <svg class="feather playlist-search-icon">
@@ -1691,6 +1758,7 @@
                                 ng-mouseenter="options=true"
                                 ng-mouseleave="options=false"
                                 ng-dblclick="addAndPlay(song)"
+                                ng-click="is_lb_local && onLocalSongClick($event, song)"
                                 draggable="true"
                                 drag-drop-zone
                                 drag-zone-object="song"
@@ -1704,12 +1772,12 @@
                                   <a add-and-play="song">{{ song.title }}</a>
                                 </div>
                                 <div class="artist">
-                                  <a ng-click="showPlaylist(song.artist_id)"
+                                  <a ng-click="!is_lb_local && showPlaylist(song.artist_id)"
                                     >{{ song.artist }}</a
                                   >
                                 </div>
                                 <div class="album">
-                                  <a ng-click="showPlaylist(song.album_id)"
+                                  <a ng-click="!is_lb_local && showPlaylist(song.album_id)"
                                     >{{ song.album }}</a
                                   >
                                 </div>
@@ -1732,7 +1800,7 @@
                                     title="{{_REMOVE_FROM_PLAYLIST}}"
                                     class="detail-delete-button"
                                     ng-click="removeSongFromPlaylist(song, list_id)"
-                                    ng-show="options && (is_mine=='1'||is_local) "
+                                    ng-show="options && (is_mine=='1'||is_local) && !is_lb_local"
                                     ><span class="icon li-del"></span
                                   ></a>
                                   <a
@@ -1879,12 +1947,6 @@
                           <polygon points="13 4 13 13 16 13 16 4"></polygon>
                         </svg>
                       </div>
-                      <div class="detail lb-widget-idle" ng-if="playlist.length == 0">
-                        <div class="title">未在播放</div>
-                        <div class="more-info">
-                          <div class="singer">点播放选歌</div>
-                        </div>
-                      </div>
                       <div
                         class="cover"
                         class="cover"
@@ -1905,13 +1967,36 @@
                           </svg>
                         </div>
                       </div>
-                      <div class="detail" ng-if="playlist.length > 0">
+                      <div
+                        class="detail"
+                        ng-class="{'lb-widget-idle': playlist.length == 0}"
+                      >
                         <div class="ctrl">
                           <a
+                            ng-show="playlist.length > 0"
                             ng-click="showDialog(0, currentPlaying)"
                             title="{{_ADD_TO_PLAYLIST}}"
                           >
                             <span class="icon li-songlist"></span>
+                          </a>
+                          <a
+                            class="lb-download-btn"
+                            ng-if="isDownloadable()"
+                            ng-click="downloadCurrent()"
+                            title="下载到本地"
+                            aria-label="下载"
+                          >
+                            <span class="icon"
+                              ><svg
+                                class="lb-download-svg"
+                                viewBox="0 0 24 24"
+                                aria-hidden="true"
+                              >
+                                <path d="M12 3v12"></path>
+                                <path d="M7 10l5 5 5-5"></path>
+                                <path d="M4 21h16"></path>
+                              </svg>
+                            </span>
                           </a>
                           <a
                             title="{{ settings.playmode | playmode_title }}(s)"
@@ -1934,14 +2019,14 @@
     
                         <div class="title">
                           <span
-                            ng-if="currentPlaying.source === 'xiami'"
+                            ng-if="playlist.length > 0 && currentPlaying.source === 'xiami'"
                             style="color: orange; font-size: medium"
                             >⚠️ </span
-                          >{{ currentPlaying.title }}
+                          >{{ playlist.length > 0 ? currentPlaying.title : '未在播放' }}
                         </div>
                         <div class="more-info">
                           <div class="current">{{ currentPosition }}</div>
-                          <div class="singer">
+                          <div class="singer" ng-if="playlist.length > 0">
                             <a ng-click="showPlaylist(currentPlaying.artist_id)"
                               >{{ currentPlaying.artist }}</a
                             >
@@ -1949,6 +2034,9 @@
                             <a ng-click="showPlaylist(currentPlaying.album_id)"
                               >{{ currentPlaying.album }}</a
                             >
+                          </div>
+                          <div class="singer" ng-if="playlist.length == 0">
+                            点播放选歌
                           </div>
                           <div class="total">{{ currentDuration }}</div>
                         </div>
@@ -2471,18 +2559,6 @@
                       </div>
                             <ul class="nav masthead-nav">
                         <li
-                          ng-if="!isChrome"
-                          ng-click="showPlaylist('lmplaylist_reserve')"
-                          ng-class="{ 'active':window_type=='list' && ( '/playlist?list_id=lmplaylist_reserve' === getCurrentUrl() ) }"
-                        >
-                          <div ng-class="{'opensidebar':isOpenSidebar}" class="sidebar-block">
-                            <div>
-                            <svg t="1659442896517"  viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="1723" width="512" height="512"><path fill="currentColor" d="M9.25119901 889.06160075c0 69.37933454 56.30786571 125.68720026 125.68720024 125.68720024h754.1232015c69.37933454 0 125.68720026-56.30786571 125.68720024-125.68720024v-502.74880101H9.25119901v502.74880101z m879.81040174-754.1232015H449.05585012A125.68720026 125.68720026 0 0 0 323.36864987 9.25119901H135.03894901C65.55906473 9.25119901 9.25119901 65.55906473 9.25119901 134.93839925v188.63135015h1005.49760198v-62.84360014c0-69.37933454-56.30786571-125.68720026-125.68720024-125.78775001z" p-id="1724"></path></svg>
-                          </div> 
-                            <a>{{_LOCAL_MUSIC}}</a>
-                          </div>
-                        </li>
-                        <li
                           ng-if="is_login('netease')"
                           ng-click="showTag(6, {platform:'netease', user: musicAuth.netease});"
                           ng-class="{ 'active':(current_tag==6 && tag_params.platform=='netease') && (window_url_stack.length ==0) }"
@@ -2518,7 +2594,69 @@
                           <a>{{_MY_QISHUI}}</a>
                           </div>
                         </li>
+                        <li
+                          ng-click="toggleLocalCategory()"
+                          ng-class="{ 'active': isLocalCategoryActive() }"
+                        >
+                          <div ng-class="{'opensidebar':isOpenSidebar}" class="sidebar-block">
+                            <span class="icon li-featured-list"></span>
+                            <a>本地</a>
+                          </div>
+                        </li>
                             </ul>
+                            <div class="lb-local-panel" ng-if="lbLocalOpen">
+                              <div class="lb-local-hint">
+                                <div class="lb-local-root" title="{{lbLocalRoot}}">
+                                  {{lbLocalRoot || '本地音乐目录未就绪'}}
+                                </div>
+                                <div class="lb-local-tip">
+                                  把音乐文件放进该目录，每个子文件夹就是一个歌单；不支持嵌套文件夹
+                                </div>
+                              </div>
+                              <ul class="nav masthead-nav lb-local-list">
+                                <li
+                                  ng-class="{ 'active': isCurrentList('lmlcache') }"
+                                  ng-click="showCachePlaylist()"
+                                >
+                                  <div ng-class="{'opensidebar':isOpenSidebar}" class="sidebar-block lb-local-cache-row">
+                                    <svg class="feather">
+                                      <use href="#disc"></use>
+                                    </svg>
+                                    <a
+                                      >缓存音乐<span
+                                        class="lb-cache-count"
+                                        ng-if="lbCacheCount > 0"
+                                        >（{{lbCacheCount}}）</span
+                                      ></a
+                                    >
+                                    <span
+                                      class="lb-cache-clear"
+                                      ng-click="clearCacheMusic($event)"
+                                      title="清空缓存"
+                                      >清空</span
+                                    >
+                                  </div>
+                                </li>
+                                <li
+                                  ng-repeat="pl in lbLocalPlaylists track by $index"
+                                  ng-class="{ 'active': isCurrentList(localPlaylistId(pl)) }"
+                                  ng-click="showLocalFolderPlaylist(pl)"
+                                >
+                                  <div ng-class="{'opensidebar':isOpenSidebar}" class="sidebar-block">
+                                    <svg class="feather">
+                                      <use href="#disc"></use>
+                                    </svg>
+                                    <a title="{{pl.name}}">{{pl.name}}</a>
+                                  </div>
+                                </li>
+                              </ul>
+                              <div
+                                class="lb-local-empty"
+                                ng-if="!lbLocalLoading && !lbLocalPlaylists.length"
+                              >
+                                暂无本地歌单
+                              </div>
+                            </div>
                             <div class="menu-title created-title" ng-init="loadMyPlaylist();">
                         <div ng-class="{'opensidebar':isOpenSidebar}" class="title">{{_CREATED_PLAYLIST}}</div>
                         <svg ng-click="showDialog(5)" t="1659442568393"  viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="1663" width="512" height="512"><path d="M842 62H182c-66 0-120 54-120 120v660c0 66 54 120 120 120h660c66 0 120-54 120-120V182c0-66-54-120-120-120z m30 750c0 33-27 60-60 60H212c-33 0-60-27-60-60V212c0-33 27-60 60-60h600c33 0 60 27 60 60v600z" fill="currentColor" p-id="1664"></path><path d="M737 467H557V287c0-24.8-20.2-45-45-45s-45 20.2-45 45v180H287c-24.8 0-45 20.2-45 45s20.2 45 45 45h180v180c0 24.8 20.2 45 45 45s45-20.2 45-45V557h180c24.8 0 45-20.2 45-45s-20.2-45-45-45z" fill="currentColor" p-id="1665"></path></svg>
@@ -3727,7 +3865,7 @@
                                 </div>
                                 <div
                                   class="playlist-button clone-button"
-                                  ng-show="is_local"
+                                  ng-show="is_local && !is_lb_local"
                                   ng-click="addLocalMusic(list_id)"
                                 >
                                   <div class="play-list">
@@ -3811,6 +3949,18 @@
                             </div>
                           </div>
 
+                          <div
+                            class="lb-empty-hint"
+                            ng-if="is_lb_local && songs.length == 0"
+                          >
+                            <span ng-if="list_id === 'lmlcache'"
+                              >缓存为空：播放平台歌曲后会自动缓存到这里</span
+                            >
+                            <span ng-if="list_id !== 'lmlcache'"
+                              >该本地歌单暂无歌曲，请把音乐文件放进上面的目录</span
+                            >
+                          </div>
+
                           <ul class="detail-songlist playlist-songlist"  ng-style="{'padding-bottom':playlist.length == 0?'13px':'120px'}">
                             <div class="playlist-search">
                               <svg  fill="currentColor" style="opacity: 0.28;margin-right: 4px;width: 15px;height: 15px;cursor: default;" aria-hidden="true" focusable="false" data-prefix="fas" data-icon="search" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path fill="currentColor" d="M505 442.7L405.3 343c-4.5-4.5-10.6-7-17-7H372c27.6-35.3 44-79.7 44-128C416 93.1 322.9 0 208 0S0 93.1 0 208s93.1 208 208 208c48.3 0 92.7-16.4 128-44v16.3c0 6.4 2.5 12.5 7 17l99.7 99.7c9.4 9.4 24.6 9.4 33.9 0l28.3-28.3c9.4-9.4 9.4-24.6.1-34zM208 336c-70.7 0-128-57.2-128-128 0-70.7 57.2-128 128-128 70.7 0 128 57.2 128 128 0 70.7-57.2 128-128 128z"></path></svg>
@@ -3855,6 +4005,7 @@
                               ng-mouseenter="options=true"
                               ng-mouseleave="options=false"
                               ng-dblclick="addAndPlay(song)"
+                              ng-click="is_lb_local && onLocalSongClick($event, song)"
                               draggable="true"
                               drag-drop-zone
                               drag-zone-object="song"
@@ -3871,14 +4022,14 @@
                                 <a add-and-play="song">{{ song.title }}</a>
                               </div>
                               <div class="artist">
-                                <a ng-click="showPlaylist(song.artist_id)"
+                                <a ng-click="!is_lb_local && showPlaylist(song.artist_id)"
                                   >{{ song.artist }}</a
                                 >
                               </div>
                             </div>
                           </div>
                               <div class="album">
-                                <a ng-click="showPlaylist(song.album_id)"
+                                <a ng-click="!is_lb_local && showPlaylist(song.album_id)"
                                   >{{ song.album }}</a
                                 >
                               </div>
@@ -3903,7 +4054,7 @@
                                   title="{{_REMOVE_FROM_PLAYLIST}}"
                                   class="detail-delete-button"
                                   ng-click="removeSongFromPlaylist(song, list_id)"
-                                  ng-show="options && (is_mine=='1'||is_local) "
+                                  ng-show="options && (is_mine=='1'||is_local) && !is_lb_local"
                                   >
                                   <svg t="1659670048675" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="2024" width="512" height="512"><path d="M895.464448 119.006208 677.967872 119.006208c0 0-32.8448 1.020928-58.648576-26.943488-10.395648-12.050432-27.804672-23.795712-56.4224-24.799232l-41.183232 0-6.280192 0-41.182208 0c-28.618752 1.004544-46.031872 12.749824-56.4224 24.799232-25.807872 27.964416-58.6496 26.943488-58.6496 26.943488L141.682688 119.006208c-13.99296 0-25.33888 11.34592-25.33888 25.33888l0 93.090816c-0.053248 26.927104 26.083328 26.396672 26.083328 26.396672l49.83808 0L192.265216 913.65376c0 0-3.966976 44.084224 40.121344 46.45888l269.31712 0 33.738752 0 30.808064 0.238592 38.500352 0 174.934016 0 24.297472 0 0.782336-0.238592c44.080128-2.374656 40.117248-46.45888 40.117248-46.45888L844.88192 263.832576l49.842176 0c0 0 26.133504 0.530432 26.083328-26.396672l0-93.090816C920.8064 130.353152 909.46048 119.006208 895.464448 119.006208zM430.539776 803.171328c0 17.042432-13.828096 30.865408-30.865408 30.865408-17.042432 0-30.865408-13.824-30.865408-30.865408L368.80896 320.736256c0-17.042432 13.824-30.865408 30.865408-30.865408 17.038336 0 30.865408 13.824 30.865408 30.865408L430.539776 803.171328zM663.436288 803.171328c0 17.042432-13.824 30.865408-30.865408 30.865408-17.038336 0-30.865408-13.824-30.865408-30.865408L601.705472 320.736256c0-17.042432 13.828096-30.865408 30.865408-30.865408 17.041408 0 30.865408 13.824 30.865408 30.865408L663.436288 803.171328z" fill="currentColor" p-id="2025"></path></svg>
                                   </a>

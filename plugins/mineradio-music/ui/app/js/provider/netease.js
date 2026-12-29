@@ -200,7 +200,15 @@ class netease {
     LB.api(`/api/song/url?${query}`)
       .then((data) => {
         if (data && data.url) {
-          sound.url = LB.audioUrl(data.url);
+          sound.url = LB.audioUrl(data.url, {
+            provider: 'netease',
+            id: rawId,
+            name: (track && (track.title || track.name)) || '',
+            artist: (track && track.artist) || '',
+            album: (track && track.album) || '',
+            cover: (track && (track.lbCover || track.img_url)) || '',
+            duration: (track && track.duration) || 0,
+          });
           sound.bitrate = data.level || data.quality || data.br || '';
           sound.platform = 'netease';
           success(sound);

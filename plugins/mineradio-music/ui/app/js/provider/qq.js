@@ -215,7 +215,15 @@ class qq {
     LB.api(`/api/qq/song/url?${query}`)
       .then((data) => {
         if (data && data.url) {
-          sound.url = LB.audioUrl(data.url);
+          sound.url = LB.audioUrl(data.url, {
+            provider: 'qq',
+            id: mid,
+            name: (track && (track.title || track.name)) || '',
+            artist: (track && track.artist) || '',
+            album: (track && track.album) || '',
+            cover: (track && (track.lbCover || track.img_url)) || '',
+            duration: (track && track.duration) || 0,
+          });
           sound.bitrate = data.quality || data.level || '';
           sound.platform = 'qq';
           success(sound);

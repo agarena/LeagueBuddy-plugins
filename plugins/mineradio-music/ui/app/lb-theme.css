@@ -668,3 +668,145 @@ html[data-lb-surface="widget"] .footer .lb-widget-vol-mask {
   background: transparent;
   cursor: default;
 }
+
+/* 小卡不显示下载按钮（下载按钮只在完整面板底部播放条出现） */
+html[data-lb-surface="widget"] .footer .main-info .detail .ctrl a.lb-download-btn {
+  display: none !important;
+}
+
+/* ===========================================================================
+ * 本地音乐 / 缓存音乐（侧栏本地歌单面板、播放列表空态、面板下载按钮）
+ * 深色主题：#1e222a / #171a21、强调色 #4fe3c1、边框 rgba(255,255,255,0.14)
+ * ========================================================================= */
+html[data-lb-surface] .lb-local-panel {
+  margin: 2px 8px 10px;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: #171a21;
+}
+
+html[data-lb-surface] .lb-local-hint {
+  margin-bottom: 6px;
+  padding: 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  background: #1e222a;
+}
+
+/* 完整目录路径：完整显示、可选中复制 */
+html[data-lb-surface] .lb-local-root {
+  font-size: 11px;
+  line-height: 1.5;
+  color: #e8edf5;
+  word-break: break-all;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+
+html[data-lb-surface] .lb-local-tip {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #93a0b3;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+html[data-lb-surface] .lb-local-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+html[data-lb-surface] .lb-local-list li {
+  padding-left: 0;
+}
+
+html[data-lb-surface] .lb-local-list li .sidebar-block {
+  padding-left: 6px;
+  padding-right: 6px;
+  line-height: 26px;
+  color: #e8edf5;
+}
+
+html[data-lb-surface] .lb-local-list li a {
+  margin-left: 6px;
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+html[data-lb-surface] .lb-local-cache-row .lb-cache-count {
+  flex: 0 0 auto;
+  color: #93a0b3;
+  font-size: 11px;
+}
+
+html[data-lb-surface] .lb-local-cache-row .lb-cache-clear {
+  flex: 0 0 auto;
+  margin-left: 4px;
+  padding: 0 6px;
+  height: 18px;
+  line-height: 16px;
+  font-size: 11px;
+  color: #93a0b3;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  background: #1e222a;
+  cursor: pointer;
+  /* 覆盖 .sidebar ul li * { pointer-events: none } */
+  pointer-events: auto !important;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+html[data-lb-surface] .lb-local-cache-row .lb-cache-clear:hover {
+  color: #4fe3c1;
+  border-color: rgba(79, 227, 193, 0.55);
+  background: rgba(79, 227, 193, 0.12);
+}
+
+html[data-lb-surface] .lb-local-empty {
+  padding: 8px 6px 2px;
+  font-size: 11px;
+  color: #6b7687;
+}
+
+/* 播放列表空态提示（缓存为空 / 本地文件夹无歌曲） */
+html[data-lb-surface] .lb-empty-hint {
+  margin: 0 26px 12px;
+  padding: 18px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: #93a0b3;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: #1e222a;
+}
+
+/* 完整面板底部播放条：下载按钮（与加入播放列表按钮并排） */
+.footer .main-info .detail .ctrl a.lb-download-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  margin-left: 4px;
+  cursor: pointer;
+}
+
+.footer .main-info .detail .ctrl a.lb-download-btn .lb-download-svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.footer .main-info .detail .ctrl a.lb-download-btn:hover .lb-download-svg {
+  color: #4fe3c1;
+}

@@ -157,6 +157,10 @@ const MediaService = {
   },
 
   getLyric(track_id, album_id, lyric_url, tlyric_url) {
+    const tid = String(track_id || '');
+    if (tid.indexOf('local:') === 0 || tid.indexOf('cache:') === 0) {
+      return { success: (fn) => fn({ lyric: '', tlyric: '' }) };
+    }
     const provider = getProviderByItemId(track_id);
     if (!provider || typeof provider.lyric !== 'function') {
       return { success: (fn) => fn({ lyric: '', tlyric: '' }) };
@@ -181,7 +185,120 @@ const MediaService = {
     };
   },
 
+  // 本地音乐 / 缓存音乐曲目映射为 Listen1 曲目对象
+  _mapLocalTrack(track) {
+    if (!track || typeof track !== 'object') return null;
+    const localPath = String(track.localPath || '');
+    let id = String(track.id || '');
+    if (id.indexOf('local:') !== 0) {
+      if (!localPath) return null;
+      id = `local:${encodeURIComponent(localPath)}`;
+    }
+    return {
+      id,
+      title: String(track.name || track.title || localPath || ''),
+      artist: String(track.artist || ''),
+      artist_id: '',
+      album: String(track.album || ''),
+      album_id: '',
+      source: 'local',
+      provider: 'local',
+      source_url: '',
+      img_url: '',
+      lbCover: '',
+      duration: Number(track.duration) || 0,
+      fee: 0,
+      localPath,
+      disabled: false,
+    };
+  },
+
+  _mapCacheTrack(item) {
+    if (!item || typeof item !== 'object' || !item.key) return null;
+    const key = String(item.key);
+    const cover = String(item.cover || '');
+    return {
+      id: `cache:${key}`,
+      title: String(item.name || item.title || key),
+      artist: String(item.artist || ''),
+      artist_id: '',
+      album: String(item.album || ''),
+      album_id: '',
+      source: 'cache',
+      provider: 'cache',
+      source_url: '',
+      img_url: typeof LB !== 'undefined' && LB && typeof LB.coverUrl === 'function'
+        ? LB.coverUrl(cover)
+        : cover,
+      lbCover: cover,
+      duration: Number(item.duration) || 0,
+      fee: 0,
+      cacheKey: key,
+      disabled: false,
+    };
+  },
+
+  // 本地歌单列表：lmlcache = 缓存音乐；lmlocal_<encodeURIComponent(id)> = 本地文件夹歌单
+  getLocalPlaylist(listId) {
+    const id = String(listId || '');
+    const isCache = id === 'lmlcache';
+    const fallbackInfo = (title) => ({
+      id,
+      title: title || (isCache ? '缓存音乐' : '本地歌单'),
+      cover_img_url: 'images/placeholder.png',
+      source_url: '',
+    });
+    return {
+      success: (fn) => {
+        if (typeof LB === 'undefined' || !LB || typeof LB.api !== 'function') {
+          fn({ tracks: [], info: fallbackInfo() });
+          return;
+        }
+        if (isCache) {
+          LB.api('/api/cache/audio')
+            .then((data) => {
+              const items = data && Array.isArray(data.items) ? data.items : [];
+              fn({
+                tracks: items
+                  .map((item) => MediaService._mapCacheTrack(item))
+                  .filter(Boolean),
+                info: fallbackInfo('缓存音乐'),
+              });
+            })
+            .catch(() => fn({ tracks: [], info: fallbackInfo('缓存音乐') }));
+          return;
+        }
+        const rawId = id.slice('lmlocal_'.length);
+        LB.api('/api/local/playlists')
+          .then((data) => {
+            const playlists =
+              data && Array.isArray(data.playlists) ? data.playlists : [];
+            let pl = playlists.find((p) => p && String(p.id) === rawId);
+            if (!pl) {
+              pl = playlists.find(
+                (p) => p && encodeURIComponent(String(p.id)) === rawId
+              );
+            }
+            const tracks =
+              pl && Array.isArray(pl.tracks)
+                ? pl.tracks
+                    .map((t) => MediaService._mapLocalTrack(t))
+                    .filter(Boolean)
+                : [];
+            fn({
+              tracks,
+              info: fallbackInfo((pl && pl.name) || '本地歌单'),
+            });
+          })
+          .catch(() => fn({ tracks: [], info: fallbackInfo('本地歌单') }));
+      },
+    };
+  },
+
   getPlaylist(listId, useCache = true) {
+    if (listId === 'lmlcache' || String(listId || '').indexOf('lmlocal_') === 0) {
+      return MediaService.getLocalPlaylist(listId);
+    }
     const provider = getProviderByItemId(listId);
     const url = `/playlist?list_id=${listId}`;
     let hit = null;
@@ -382,6 +499,68 @@ const MediaService = {
   bootstrapTrack(track, playerSuccessCallback, playerFailCallback) {
     const successCallback = playerSuccessCallback;
     const sound = {};
+
+    // 本地曲目 / 缓存曲目：直接给出插件后端流式地址，不走平台 provider
+    const trackSource = String(
+      (track && (track.provider || track.source)) || ''
+    ).toLowerCase();
+    const trackId = String((track && track.id) || '');
+    const isLocalTrack = trackSource === 'local' || trackId.indexOf('local:') === 0;
+    const isCacheTrack = trackSource === 'cache' || trackId.indexOf('cache:') === 0;
+    if (isLocalTrack || isCacheTrack) {
+      const fail = () => {
+        if (typeof playerFailCallback === 'function') playerFailCallback(sound);
+      };
+      const build = () => {
+        const base = (window.LB && LB.base) || '';
+        const token = (window.LB && LB.token) || '';
+        if (!base) {
+          fail();
+          return;
+        }
+        let url = '';
+        if (isLocalTrack) {
+          let localPath = String((track && track.localPath) || '');
+          if (!localPath && trackId.indexOf('local:') === 0) {
+            try {
+              localPath = decodeURIComponent(trackId.slice(6));
+            } catch (_) {
+              localPath = trackId.slice(6);
+            }
+          }
+          if (!localPath) {
+            fail();
+            return;
+          }
+          url = `${base}/api/local/audio?path=${encodeURIComponent(
+            localPath
+          )}&token=${encodeURIComponent(token)}`;
+        } else {
+          let key = String((track && track.cacheKey) || '');
+          if (!key && trackId.indexOf('cache:') === 0) key = trackId.slice(6);
+          if (!key && trackId && trackId.indexOf('cache:') !== 0) key = trackId;
+          if (!key) {
+            fail();
+            return;
+          }
+          url = `${base}/api/audio/cache?key=${encodeURIComponent(
+            key
+          )}&token=${encodeURIComponent(token)}`;
+        }
+        successCallback({
+          url,
+          bitrate: '',
+          platform: isLocalTrack ? 'local' : 'cache',
+        });
+      };
+      if (window.LB && LB.ready && typeof LB.ready.then === 'function') {
+        LB.ready.then(build, build);
+      } else {
+        build();
+      }
+      return;
+    }
+
     function failureCallback() {
       if (localStorage.getObject('enable_auto_choose_source') === false) {
         if (typeof playerFailCallback === 'function') playerFailCallback();

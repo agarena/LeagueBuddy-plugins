@@ -75,6 +75,7 @@ angular.module('listenone').controller('PlayController', [
     $scope.currentPosition = '0:00';
 
     $scope.currentIndex = 0;
+    $scope.playlist = [];
     $scope.staged_playlist = [];
     $scope.getSongIdByIndex = (index) => {
       const songId =
@@ -264,6 +265,74 @@ angular.module('listenone').controller('PlayController', [
     };
     $scope.failAllNotice = () => {
       notyf.warning(i18next.t('_FAIL_ALL_NOTICE'), true);
+    };
+
+    // 下载当前曲目（仅平台曲目 netease/qq/qishui；本地曲与缓存曲不显示按钮）
+    function getDownloadPayload(track) {
+      if (!track || typeof track !== 'object') return null;
+      const rawTrackId = String(track.id || '');
+      let provider = '';
+      let songId = '';
+      if (rawTrackId.indexOf('netrack_') === 0) {
+        provider = 'netease';
+        songId = rawTrackId.slice(8);
+      } else if (rawTrackId.indexOf('qqtrack_') === 0) {
+        provider = 'qq';
+        songId = rawTrackId.slice(8);
+      } else if (rawTrackId.indexOf('qstrack_') === 0) {
+        provider = 'qishui';
+        songId = rawTrackId.slice(8);
+      } else {
+        return null;
+      }
+      if (!songId) return null;
+      const payload = {
+        provider,
+        id: songId,
+        title: String(track.title || track.name || ''),
+        artist: String(track.artist || ''),
+      };
+      if (provider === 'qq') {
+        payload.mid = String(track.mid || songId);
+        payload.mediaMid = String(track.mediaMid || '');
+      }
+      return payload;
+    }
+
+    $scope.isDownloadable = () => !!getDownloadPayload($scope.currentPlaying);
+    $scope.downloadBusy = false;
+    $scope.downloadCurrent = () => {
+      const payload = getDownloadPayload($scope.currentPlaying);
+      if (!payload || $scope.downloadBusy) return;
+      if (typeof LB === 'undefined' || !LB || typeof LB.api !== 'function') {
+        notyf.warning('下载失败：插件后端未就绪');
+        return;
+      }
+      $scope.downloadBusy = true;
+      notyf.info('开始下载...');
+      LB.api('/api/download', { method: 'POST', body: payload }).then(
+        (res) => {
+          $scope.$evalAsync(() => {
+            $scope.downloadBusy = false;
+          });
+          if (res && res.ok) {
+            const savedPath = res.path || res.file || '';
+            notyf.success(`下载完成${savedPath ? `：${savedPath}` : ''}`);
+          } else {
+            notyf.warning(
+              `下载失败：${(res && res.error) || '未知错误'}`
+            );
+          }
+        },
+        (err) => {
+          $scope.$evalAsync(() => {
+            $scope.downloadBusy = false;
+          });
+          notyf.warning(
+            `下载失败：${(err && (err.message || err.code)) || '网络错误'}`
+          );
+        }
+      );
     };
 
     $rootScope.$on('dragbar:myprogress', (event, data) => {
@@ -519,8 +588,17 @@ angular.module('listenone').controller('PlayController', [
             }
             $scope.$evalAsync(() => {
               $scope.currentPlaying = loadedTrack;
-              loadedTrack.platformText = i18next.t(loadedTrack.platform);
+              const src = String(loadedTrack.source || loadedTrack.provider || '');
+              if (src === 'local') loadedTrack.platformText = '本地';
+              else if (src === 'cache') loadedTrack.platformText = '缓存';
+              else loadedTrack.platformText = i18next.t(loadedTrack.platform);
               $scope.myProgress = 0;
+              $scope.currentPosition = '0:00';
+              const metaDurSec = Math.floor(
+                (Number(loadedTrack.duration) || 0) / 1000
+              );
+              $scope.currentDuration = formatSecond(metaDurSec);
+              $scope.currentDurationSeconds = metaDurSec;
             });
             if ($scope.lastTrackId === loadedTrack.id) {
               break;
@@ -541,6 +619,18 @@ angular.module('listenone').controller('PlayController', [
             });
             smoothScrollTo(document.querySelector('.lyric'), 0, 300);
             const track = loadedTrack;
+            const loadedSource = String(
+              loadedTrack.source || loadedTrack.provider || ''
+            );
+            const isLocalOrCache =
+              loadedSource === 'local' ||
+              loadedSource === 'cache' ||
+              String(loadedTrack.id || '').indexOf('local:') === 0 ||
+              String(loadedTrack.id || '').indexOf('cache:') === 0;
+            if (isLocalOrCache) {
+              $scope.lastTrackId = loadedTrack.id;
+              break;
+            }
             if (lastfm.isAuthorized()) {
               lastfm.sendNowPlaying(track.title, track.artist, () => {});
             }
@@ -630,9 +720,18 @@ angular.module('listenone').controller('PlayController', [
               $scope.currentPlaying = msg.data;
               if ($scope.currentPlaying) {
                 // update translate whenever set value
-                $scope.currentPlaying.platformText = i18next.t(
-                  $scope.currentPlaying.platform
+                const src = String(
+                  $scope.currentPlaying.source ||
+                    $scope.currentPlaying.provider ||
+                    ''
                 );
+                if (src === 'local') $scope.currentPlaying.platformText = '本地';
+                else if (src === 'cache')
+                  $scope.currentPlaying.platformText = '缓存';
+                else
+                  $scope.currentPlaying.platformText = i18next.t(
+                    $scope.currentPlaying.platform
+                  );
               }
             });
             break;

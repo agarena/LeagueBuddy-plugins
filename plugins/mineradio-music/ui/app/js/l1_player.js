@@ -26,9 +26,23 @@
       getPlayerAsync(mode, (player) => {
         if (player.playing) {
           player.pause();
-        } else {
-          player.play();
+          return;
         }
+        if (!player.playlist || !player.playlist.length) {
+          // 空态：先恢复上次播放或加载缓存队列，再开始播放；都没有则保持空态
+          if (typeof player.restoreSession === 'function') {
+            player.restoreSession().then(
+              () => {
+                if (player.playlist && player.playlist.length) {
+                  player.play();
+                }
+              },
+              () => {}
+            );
+          }
+          return;
+        }
+        player.play();
       });
     },
     playById(id) {
@@ -130,9 +144,19 @@
     },
     connectPlayer() {
       getPlayerAsync(mode, (player) => {
+        const finish = () => {
+          player.sendPlaylistEvent();
+          player.sendPlayingEvent();
+          player.sendLoadEvent();
+        };
         if (!player.playing) {
           // load local storage settings
           if (!player.playlist.length) {
+            if (typeof player.restoreSession === 'function') {
+              // 等待存储就绪后恢复上次歌单/曲目，或回退到缓存队列（暂停、进度 0）
+              player.restoreSession().then(finish, finish);
+              return;
+            }
             const localCurrentPlaying =
               localStorage.getObject('current-playing');
             if (localCurrentPlaying !== null) {
@@ -149,9 +173,7 @@
           }
         }
 
-        player.sendPlaylistEvent();
-        player.sendPlayingEvent();
-        player.sendLoadEvent();
+        finish();
       });
     },
   };

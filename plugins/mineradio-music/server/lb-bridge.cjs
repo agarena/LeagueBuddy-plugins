@@ -58,7 +58,11 @@ function isPlainObject(value) {
 function normalizeTrack(track) {
   if (!isPlainObject(track)) return null;
   const providerRaw = String(track.provider || track.source || track.type || '').toLowerCase();
-  const provider = providerRaw === 'qq' ? 'qq' : (providerRaw === 'qishui' ? 'qishui' : 'netease');
+  let provider = 'netease';
+  if (providerRaw === 'qq') provider = 'qq';
+  else if (providerRaw === 'qishui') provider = 'qishui';
+  else if (providerRaw === 'local') provider = 'local';
+  else if (providerRaw === 'cache') provider = 'cache';
   const rawId = track.id != null && track.id !== '' ? track.id : (track.mid || track.trackId || track.providerSongId || '');
   const id = String(rawId == null ? '' : rawId).trim();
   if (!id) return null;
@@ -75,6 +79,12 @@ function normalizeTrack(track) {
     duration: Number(track.duration || track.dt) || 0,
     fee: track.fee != null ? track.fee : 0,
   };
+  if (provider === 'local') {
+    out.localPath = String(track.localPath || track.local_path || '');
+  }
+  if (provider === 'cache') {
+    out.cacheKey = String(track.cacheKey || track.cache_key || id);
+  }
   if (provider === 'qishui') {
     if (track.trackId) out.trackId = track.trackId;
     if (track.providerSongId) out.providerSongId = track.providerSongId;
@@ -88,12 +98,16 @@ function trackKey(track) {
   if (!track) return '';
   if (track.provider === 'qq') return 'qq:' + (track.mid || track.id || '');
   if (track.provider === 'qishui') return 'qishui:' + (track.trackId || track.providerSongId || track.id || '');
+  if (track.provider === 'local') return 'local:' + (track.localPath || track.id || '');
+  if (track.provider === 'cache') return 'cache:' + (track.cacheKey || track.id || '');
   return 'song:' + (track.id || '');
 }
 
 function providerLabel(provider) {
   if (provider === 'qq') return 'QQ 音乐';
   if (provider === 'qishui') return '汽水音乐';
+  if (provider === 'local') return '本地音乐';
+  if (provider === 'cache') return '播放缓存';
   return '网易云音乐';
 }
 
