@@ -862,61 +862,164 @@
         setTimeout(scrollCurrentSongIntoView, 120);
       };
 
+      function unloadCurrentHowl(tp) {
+        if (!tp) return;
+        var h = null;
+        try { h = tp.currentHowl; } catch (_) {}
+        if (h) {
+          try { h.stop(); } catch (_) {}
+          try { h.unload(); } catch (_) {}
+        }
+        try { if (tp.currentAudio) tp.currentAudio.howl = null; } catch (_) {}
+      }
+
+      function getDeleteQueueInfo(pl, song) {
+        var tp = window.threadPlayer;
+        var list = tp && Array.isArray(tp.playlist) ? tp.playlist : [];
+        var listId = String((pl && pl.listId) || '');
+        if (!list.length || !listId) {
+          return { active: false, index: -1, isCurrent: false, wasPlaying: false };
+        }
+        var hasTags = list.some(function (t) { return t && t.lb_list_id; });
+        var matches = hasTags
+          ? list.every(function (t) { return t && String(t.lb_list_id || '') === listId; })
+          : isActivePlaylist(pl);
+        if (!matches) {
+          return { active: false, index: -1, isCurrent: false, wasPlaying: false };
+        }
+        var qIdx = -1;
+        for (var i = 0; i < list.length; i += 1) {
+          var t = list[i];
+          if (!t) continue;
+          if (t.id === song.id) { qIdx = i; break; }
+          if (song.localPath && t.localPath === song.localPath) { qIdx = i; break; }
+          if (song.cacheKey && t.cacheKey === song.cacheKey) { qIdx = i; break; }
+        }
+        var isCurrent = qIdx >= 0 && (
+          (tp.currentAudio && tp.currentAudio.id === song.id) || Number(tp.index) === qIdx
+        );
+        return {
+          active: true,
+          index: qIdx,
+          isCurrent: isCurrent,
+          wasPlaying: isCurrent ? !!tp.playing : false,
+        };
+      }
+
+      function applyQueueDelete(info) {
+        if (!info || !info.active || info.index < 0) return;
+        var tp = window.threadPlayer;
+        if (!tp || !Array.isArray(tp.playlist)) return;
+        var list = tp.playlist;
+        if (info.index >= list.length) return;
+        var oldIndex = Number(tp.index);
+        if (!info.isCurrent) {
+          list.splice(info.index, 1);
+          if (info.index < oldIndex) tp.index = oldIndex - 1;
+          if (tp.index >= list.length) tp.index = list.length - 1;
+          try { if (tp.sendPlaylistEvent) tp.sendPlaylistEvent(); } catch (_) {}
+          return;
+        }
+        unloadCurrentHowl(tp);
+        list.splice(info.index, 1);
+        if (!list.length) {
+          tp.index = -1;
+          try { if (tp.sendPlaylistEvent) tp.sendPlaylistEvent(); } catch (_) {}
+          try { if (tp.sendPlayingEvent) tp.sendPlayingEvent('Stopped'); } catch (_) {}
+          try { if (tp.sendLoadEvent) tp.sendLoadEvent(); } catch (_) {}
+          return;
+        }
+        var nextIndex = info.index < list.length ? info.index : 0;
+        tp.index = nextIndex;
+        try { if (tp.sendPlaylistEvent) tp.sendPlaylistEvent(); } catch (_) {}
+        if (info.wasPlaying) {
+          try { tp.play(nextIndex); } catch (_) {}
+        } else {
+          try { tp.load(nextIndex); } catch (_) {}
+          try { if (tp.sendPlayingEvent) tp.sendPlayingEvent('Paused'); } catch (_) {}
+        }
+      }
+
       vm.deleteLocalSong = function (pl, song, index, $event) {
         if ($event && typeof $event.stopPropagation === 'function') $event.stopPropagation();
         if (!pl || !song || !hasLB()) return;
         var isCache = pl.kind === 'cache';
-        var request = null;
+        var deleteKey = '';
+        var deletePath = '';
         if (isCache) {
-          var key = String(song.cacheKey || '');
-          if (!key && song.id && String(song.id).indexOf('cache:') === 0) key = String(song.id).slice(6);
-          if (!key) key = String(song.id || '');
-          if (!key) return;
-          request = LB.api('/api/cache/audio/delete', {
-            method: 'POST',
-            body: { key: key, title: song.title || song.name || '', artist: song.artist || '' },
-          });
+          deleteKey = String(song.cacheKey || '');
+          if (!deleteKey && song.id && String(song.id).indexOf('cache:') === 0) deleteKey = String(song.id).slice(6);
+          if (!deleteKey) deleteKey = String(song.id || '');
+          if (!deleteKey) return;
         } else {
-          var relPath = String(song.localPath || '');
-          if (!relPath) return;
-          request = LB.api('/api/local/audio/delete', {
+          deletePath = String(song.localPath || '');
+          if (!deletePath) return;
+        }
+        var queueInfo = getDeleteQueueInfo(pl, song);
+        function sendRequest() {
+          if (isCache) {
+            return LB.api('/api/cache/audio/delete', {
+              method: 'POST',
+              body: { key: deleteKey, title: song.title || song.name || '', artist: song.artist || '' },
+            });
+          }
+          return LB.api('/api/local/audio/delete', {
             method: 'POST',
-            body: { path: relPath },
+            body: { path: deletePath },
           });
         }
-        request.then(
-          function (res) {
-            if (!res || res.ok === false) {
-              showToast((res && res.error) || '删除失败', 'err');
-              return;
-            }
-            $scope.$evalAsync(function () {
-              if (Array.isArray(pl.tracks)) {
-                var at = pl.tracks.indexOf(song);
-                if (at < 0) at = Number(index);
-                if (at >= 0 && pl.tracks[at] === song) pl.tracks.splice(at, 1);
-                else pl.tracks = pl.tracks.filter(function (t) { return t !== song; });
-              }
-            });
-            showToast('已从本地删除', 'ok');
-            if (isCache) {
-              loadCacheTracks().then(function (tracks) {
-                if (destroyed) return;
-                $scope.$evalAsync(function () {
-                  pl.tracks = tracks;
-                  pl.loaded = true;
-                  pl.loading = false;
-                });
-              });
-            } else {
-              var localGroup = findGroup('local');
-              if (localGroup) loadUserPlaylists(localGroup);
-            }
-          },
-          function () {
-            showToast('删除失败', 'err');
+        function onSuccess(res) {
+          if (!res || res.ok === false) {
+            showToast((res && res.error) || '删除失败', 'err');
+            return;
           }
-        );
+          $scope.$evalAsync(function () {
+            if (Array.isArray(pl.tracks)) {
+              var at = pl.tracks.indexOf(song);
+              if (at < 0) at = Number(index);
+              if (at >= 0 && pl.tracks[at] === song) pl.tracks.splice(at, 1);
+              else pl.tracks = pl.tracks.filter(function (t) { return t !== song; });
+            }
+          });
+          applyQueueDelete(queueInfo);
+          lastNowKey = '';
+          pollNow();
+          showToast('已从本地删除', 'ok');
+          if (isCache) {
+            loadCacheTracks().then(function (tracks) {
+              if (destroyed) return;
+              $scope.$evalAsync(function () {
+                pl.tracks = tracks;
+                pl.loaded = true;
+                pl.loading = false;
+              });
+            });
+          } else {
+            var localGroup = findGroup('local');
+            if (localGroup) loadUserPlaylists(localGroup);
+          }
+        }
+        function onFailure(err, retried) {
+          var code = err && (err.code || (err.data && err.data.code));
+          var message = err && (err.message || (err.data && err.data.error));
+          if (!retried && queueInfo.isCurrent && code === 'DELETE_FAILED') {
+            // 正在播放的本地文件被占用：先卸载当前音频释放文件句柄，再重试删除
+            unloadCurrentHowl(window.threadPlayer);
+            sendRequest().then(onSuccess, function (err2) {
+              var tp = window.threadPlayer;
+              if (tp && queueInfo.isCurrent && queueInfo.wasPlaying) {
+                try {
+                  if (tp.currentAudio) tp.currentAudio.howl = null;
+                  tp.play(Number(tp.index));
+                } catch (_) {}
+              }
+              showToast((err2 && (err2.message || (err2.data && err2.data.error))) || '删除失败', 'err');
+            });
+            return;
+          }
+          showToast(message || '删除失败', 'err');
+        }
+        sendRequest().then(onSuccess, function (err) { onFailure(err, false); });
       };
 
       vm.playSong = function (pl, song, index) {
