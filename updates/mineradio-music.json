@@ -1,7 +1,7 @@
 {
-  "version": "2.0.18",
-  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.29/LeagueBuddy-plugin-mineradio-music-2.0.18.zip",
-  "sha256": "9850a0f3b599578d6225933216bddbfd2a15ca2faa322195850cd0ceba2d7ecf",
-  "notes": "音乐播放器 2.0.18：内置本地歌单《联盟经典》，包含《孤勇者》歌曲与配套 MV、歌词；首次安装或升级后启动即可直接播放和测试。",
+  "version": "2.0.19",
+  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.29/LeagueBuddy-plugin-mineradio-music-2.0.19.zip",
+  "sha256": "e3949c33223c8c6b8d880f7631fc0bc10aa5c59534532e50419e60e5501aecc8",
+  "notes": "音乐播放器 2.0.19：内置本地歌单改为《联盟音乐》，预置《孤勇者》《RISE》两首歌曲及歌词（不含 MV，使用律动背景）；本地分组标题直接显示本地路径，歌单行不再重复显示路径；小卡控制区左移避免与设置重叠，上一首左侧新增背景歌词显示开关（统一控制律动/MV 背景歌词）；修复打开/关闭设置面板时音乐卡顿。",
   "minAppVersion": "1.3.0"
 }
