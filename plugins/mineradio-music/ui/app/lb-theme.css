@@ -540,6 +540,31 @@ html[data-lb-surface="widget"] .footer .right-control .playlist-toggle {
   margin-left: 0;
 }
 
+/* 设置按钮：缩小放在小组件右上角，淡一点 */
+html[data-lb-surface="widget"] .footer .right-control .lb-panel-entry {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  z-index: 9;
+}
+
+html[data-lb-surface="widget"] .footer .right-control .lb-panel-entry .icon {
+  width: 16px;
+  height: 16px;
+  line-height: 16px;
+  font-size: 13px;
+  opacity: 0.5;
+}
+
+html[data-lb-surface="widget"] .footer .right-control .lb-panel-entry .icon:hover {
+  opacity: 1;
+  background: transparent;
+}
+
+html[data-lb-surface="widget"] .footer .main-info .detail .title {
+  padding-right: 16px;
+}
+
 html[data-lb-surface="widget"] .footer .right-control .lb-widget-vol-btn,
 html[data-lb-surface="widget"] .footer .right-control .playlist-toggle .icon,
 html[data-lb-surface="widget"] .footer .right-control .lb-panel-entry .icon {
@@ -567,6 +592,20 @@ html[data-lb-surface="widget"] .footer .right-control .playlist-toggle .icon:hov
 html[data-lb-surface="widget"] .footer .right-control .lb-panel-entry .icon:hover {
   color: #4fe3c1;
   background: rgba(255, 255, 255, 0.06);
+}
+
+html[data-lb-surface="widget"] .footer .right-control .lb-panel-entry .icon {
+  width: 16px;
+  height: 16px;
+  line-height: 16px;
+  font-size: 13px;
+  opacity: 0.5;
+}
+
+html[data-lb-surface="widget"] .footer .right-control .lb-panel-entry .icon:hover {
+  opacity: 1;
+  color: #4fe3c1;
+  background: transparent;
 }
 
 html[data-lb-surface="widget"] .footer .right-control.lb-vol-open .lb-widget-vol-btn {
@@ -835,10 +874,8 @@ html[data-lb-surface="panel"] .lb-panel-root {
   position: fixed;
   left: 0;
   top: 0;
-  width: 898px;
-  height: 563px;
-  transform: scale(0.8);
-  transform-origin: 0 0;
+  width: 718.4px;
+  height: 450.4px;
   z-index: 10000;
   display: flex;
   flex-direction: column;
@@ -847,7 +884,7 @@ html[data-lb-surface="panel"] .lb-panel-root {
   color: #e8edf5;
   font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC',
     'Noto Sans SC', 'Segoe UI', sans-serif;
-  font-size: 13px;
+  font-size: 10.4px;
   line-height: normal;
   text-align: left;
 }
@@ -878,32 +915,32 @@ html[data-lb-surface="panel"] .lb-panel-shell[ng-cloak] {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding: 10px 12px 14px;
+  padding: 8px 9.6px 11.2px;
 }
 
 .lb-panel-main::-webkit-scrollbar {
-  width: 8px;
+  width: 6.4px;
 }
 
 .lb-panel-main::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.12);
-  border-radius: 8px;
+  border-radius: 6.4px;
 }
 
 /* ---- 平台分组 ---- */
 .lb-platform {
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 8px;
+  border: 0.8px solid rgba(255, 255, 255, 0.09);
+  border-radius: 6.4px;
   background: rgba(255, 255, 255, 0.018);
-  margin-bottom: 8px;
+  margin-bottom: 6.4px;
   overflow: hidden;
 }
 
 .lb-platform-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: 8px;
+  padding: 8px 9.6px;
   cursor: pointer;
   user-select: none;
   transition: background-color 0.15s;
@@ -914,16 +951,16 @@ html[data-lb-surface="panel"] .lb-panel-shell[ng-cloak] {
 }
 
 .lb-p-icon {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
+  width: 19.2px;
+  height: 19.2px;
+  border-radius: 4.8px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: 9.6px;
   font-weight: 700;
   color: #0d1116;
-  flex: 0 0 24px;
+  flex: 0 0 19.2px;
 }
 
 .lb-p-netease {
@@ -944,13 +981,13 @@ html[data-lb-surface="panel"] .lb-panel-shell[ng-cloak] {
 }
 
 .lb-platform-name {
-  font-size: 13px;
+  font-size: 10.4px;
   font-weight: 600;
   color: #e8edf5;
 }
 
 .lb-platform-count {
-  font-size: 11px;
+  font-size: 8.8px;
   color: #6b7688;
 }
 
@@ -962,8 +999,8 @@ html[data-lb-surface="panel"] .lb-panel-shell[ng-cloak] {
 }
 
 .lb-platform-arrow svg {
-  width: 15px;
-  height: 15px;
+  width: 12px;
+  height: 12px;
 }
 
 .lb-platform.lb-collapsed .lb-platform-arrow {
@@ -971,24 +1008,24 @@ html[data-lb-surface="panel"] .lb-panel-shell[ng-cloak] {
 }
 
 .lb-platform-body {
-  padding: 0 8px 8px;
+  padding: 0 6.4px 6.4px;
 }
 
 /* ---- 歌单行 ---- */
 .lb-playlist {
-  border-radius: 7px;
+  border-radius: 5.6px;
 }
 
 .lb-playlist + .lb-playlist {
-  margin-top: 2px;
+  margin-top: 1.6px;
 }
 
 .lb-playlist-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 8px;
-  border-radius: 6px;
+  gap: 6.4px;
+  padding: 5.6px 6.4px;
+  border-radius: 4.8px;
   cursor: pointer;
   user-select: none;
   transition: background-color 0.15s;
@@ -999,17 +1036,17 @@ html[data-lb-surface="panel"] .lb-panel-shell[ng-cloak] {
 }
 
 .lb-playlist-arrow {
-  width: 14px;
-  height: 14px;
+  width: 11.2px;
+  height: 11.2px;
   color: #6b7688;
-  flex: 0 0 14px;
+  flex: 0 0 11.2px;
   transition: transform 0.18s;
   display: flex;
 }
 
 .lb-playlist-arrow svg {
-  width: 14px;
-  height: 14px;
+  width: 11.2px;
+  height: 11.2px;
 }
 
 .lb-playlist.lb-open .lb-playlist-arrow {
@@ -1017,7 +1054,7 @@ html[data-lb-surface="panel"] .lb-panel-shell[ng-cloak] {
 }
 
 .lb-playlist-name {
-  font-size: 12.5px;
+  font-size: 10px;
   color: #d7deea;
 }
 
@@ -1026,54 +1063,62 @@ html[data-lb-surface="panel"] .lb-panel-shell[ng-cloak] {
   font-weight: 600;
 }
 
+.lb-tag-mine {
+  color: #93a0b3;
+}
+
+.lb-tag-cache {
+  color: #93a0b3;
+}
+
 .lb-rec-tag {
-  font-size: 10px;
-  line-height: 15px;
-  padding: 0 5px;
-  border-radius: 4px;
+  font-size: 8px;
+  line-height: 12px;
+  padding: 0 4px;
+  border-radius: 3.2px;
   background: rgba(255, 255, 255, 0.06);
   color: #6b7688;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  margin-left: 2px;
+  border: 0.8px solid rgba(255, 255, 255, 0.09);
+  margin-left: 1.6px;
 }
 
 .lb-playing-tag {
-  font-size: 10px;
-  line-height: 16px;
-  padding: 0 6px;
-  border-radius: 999px;
+  font-size: 8px;
+  line-height: 12.8px;
+  padding: 0 4.8px;
+  border-radius: 799.2px;
   background: rgba(79, 227, 193, 0.12);
   color: #4fe3c1;
-  border: 1px solid rgba(79, 227, 193, 0.28);
+  border: 0.8px solid rgba(79, 227, 193, 0.28);
 }
 
 .lb-playlist-path {
-  font-size: 11px;
+  font-size: 8.8px;
   color: #6b7688;
-  margin-left: 2px;
+  margin-left: 1.6px;
   word-break: break-all;
   overflow-wrap: anywhere;
 }
 
 .lb-playlist-body {
-  padding: 2px 0 6px 22px;
+  padding: 1.6px 0 4.8px 17.6px;
 }
 
 .lb-empty-hint {
-  font-size: 11.5px;
+  font-size: 9.2px;
   color: #6b7688;
-  padding: 4px 8px 6px;
+  padding: 3.2px 6.4px 4.8px;
 }
 
 .lb-playlist-body .lb-empty-hint {
-  padding-left: 8px;
+  padding-left: 6.4px;
 }
 
 html[data-lb-surface="panel"] .lb-panel-root .lb-empty-hint {
   margin: 0;
-  padding: 4px 8px 6px;
+  padding: 3.2px 6.4px 4.8px;
   text-align: left;
-  font-size: 11.5px;
+  font-size: 9.2px;
   color: #6b7688;
   border: 0;
   border-radius: 0;
@@ -1081,19 +1126,49 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-empty-hint {
 }
 
 html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
-  padding: 4px 8px 6px 10px;
+  padding: 3.2px 6.4px 4.8px 8px;
 }
 
 /* ---- 歌曲行 ---- */
 .lb-song {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 8px;
-  border-radius: 5px;
-  font-size: 12px;
+  gap: 6.4px;
+  padding: 4px 6.4px;
+  border-radius: 4px;
+  font-size: 9.6px;
   color: #93a0b3;
   cursor: pointer;
+}
+
+.lb-song-del {
+  margin-left: auto;
+  flex: 0 0 17.6px;
+  width: 17.6px;
+  height: 17.6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #93a0b3;
+  opacity: 0.75;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, opacity 0.15s;
+}
+
+.lb-song-del svg {
+  width: 11.2px;
+  height: 11.2px;
+}
+
+.lb-song-del:hover {
+  color: #f08b8b;
+  background: rgba(240, 86, 86, 0.12);
+  opacity: 1;
 }
 
 .lb-song:hover {
@@ -1111,11 +1186,11 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
 }
 
 .lb-song-index {
-  width: 18px;
+  width: 14.4px;
   text-align: right;
   color: #6b7688;
-  font-size: 11px;
-  flex: 0 0 18px;
+  font-size: 8.8px;
+  flex: 0 0 14.4px;
 }
 
 .lb-song.lb-current .lb-song-index {
@@ -1125,31 +1200,31 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
 .lb-eq {
   display: inline-flex;
   align-items: flex-end;
-  gap: 2px;
-  width: 14px;
-  height: 12px;
+  gap: 1.6px;
+  width: 11.2px;
+  height: 9.6px;
 }
 
 .lb-eq i {
   display: block;
-  width: 2px;
+  width: 1.6px;
   background: #4fe3c1;
-  border-radius: 1px;
+  border-radius: 0.8px;
   animation: lb-eq 1s ease-in-out infinite;
 }
 
 .lb-eq i:nth-child(1) {
-  height: 5px;
+  height: 4px;
   animation-delay: 0s;
 }
 
 .lb-eq i:nth-child(2) {
-  height: 10px;
+  height: 8px;
   animation-delay: 0.18s;
 }
 
 .lb-eq i:nth-child(3) {
-  height: 7px;
+  height: 5.6px;
   animation-delay: 0.36s;
 }
 
@@ -1180,21 +1255,21 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
 
 /* ---- 底部栏 ---- */
 .lb-bottombar {
-  flex: 0 0 68px;
-  height: 68px;
+  flex: 0 0 54.4px;
+  height: 54.4px;
   background: #181c23;
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  border-top: 0.8px solid rgba(255, 255, 255, 0.09);
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 14px;
+  gap: 8px;
+  padding: 0 11.2px;
 }
 
 .lb-now-cover {
-  width: 42px;
-  height: 42px;
-  border-radius: 6px;
-  flex: 0 0 42px;
+  width: 33.6px;
+  height: 33.6px;
+  border-radius: 4.8px;
+  flex: 0 0 33.6px;
   background: linear-gradient(135deg, #3a4a5c, #263241);
   display: flex;
   align-items: center;
@@ -1211,8 +1286,8 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
 }
 
 .lb-now-cover svg {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
 }
 
 .lb-now-info {
@@ -1221,7 +1296,7 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
 }
 
 .lb-now-title {
-  font-size: 13px;
+  font-size: 10.4px;
   font-weight: 600;
   color: #e8edf5;
   white-space: nowrap;
@@ -1230,19 +1305,19 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
 }
 
 .lb-now-artist {
-  font-size: 11.5px;
+  font-size: 9.2px;
   color: #93a0b3;
-  margin-top: 2px;
+  margin-top: 1.6px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .lb-icon-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: 6px;
-  flex: 0 0 32px;
+  width: 25.6px;
+  height: 25.6px;
+  border-radius: 4.8px;
+  flex: 0 0 25.6px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1264,36 +1339,36 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
 }
 
 .lb-icon-btn svg {
-  width: 17px;
-  height: 17px;
+  width: 13.6px;
+  height: 13.6px;
 }
 
 .lb-bar-sep {
-  width: 1px;
-  height: 24px;
+  width: 0.8px;
+  height: 19.2px;
   background: rgba(255, 255, 255, 0.09);
-  margin: 0 4px;
-  flex: 0 0 1px;
+  margin: 0 3.2px;
+  flex: 0 0 0.8px;
 }
 
 .lb-pill-btn {
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  height: 27.2px;
+  padding: 0 9.6px;
+  border-radius: 5.6px;
+  border: 0.8px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.035);
   color: #cfd8e6;
-  font-size: 12.5px;
+  font-size: 10px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4.8px;
   cursor: pointer;
   transition: all 0.15s;
 }
 
 .lb-pill-btn svg {
-  width: 15px;
-  height: 15px;
+  width: 12px;
+  height: 12px;
 }
 
 .lb-pill-btn:hover {
@@ -1310,29 +1385,29 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
 /* ---- 登录浮层（底部栏上方） ---- */
 .lb-login-pop {
   position: absolute;
-  right: 94px;
-  bottom: 74px;
-  width: 250px;
+  right: 75.2px;
+  bottom: 59.2px;
+  width: 200px;
   background: #20252f;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 9px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
-  padding: 6px;
+  border: 0.8px solid rgba(255, 255, 255, 0.14);
+  border-radius: 7.2px;
+  box-shadow: 0 9.6px 25.6px rgba(0, 0, 0, 0.5);
+  padding: 4.8px;
   z-index: 15;
 }
 
 .lb-login-pop-head {
-  font-size: 11px;
+  font-size: 8.8px;
   color: #6b7688;
-  padding: 5px 8px 6px;
+  padding: 4px 6.4px 4.8px;
 }
 
 .lb-login-pop-item {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 8px;
-  border-radius: 6px;
+  gap: 7.2px;
+  padding: 6.4px;
+  border-radius: 4.8px;
   cursor: pointer;
 }
 
@@ -1341,15 +1416,15 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
 }
 
 .lb-login-pop-item .lb-p-icon {
-  width: 22px;
-  height: 22px;
-  font-size: 11px;
-  flex-basis: 22px;
-  border-radius: 5px;
+  width: 17.6px;
+  height: 17.6px;
+  font-size: 8.8px;
+  flex-basis: 17.6px;
+  border-radius: 4px;
 }
 
 .lb-login-pop-name {
-  font-size: 12.5px;
+  font-size: 10px;
   color: #e8edf5;
 }
 
@@ -1357,8 +1432,8 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 5px;
-  font-size: 11px;
+  gap: 4px;
+  font-size: 8.8px;
 }
 
 .lb-login-pop-status.lb-on {
@@ -1370,37 +1445,37 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
 }
 
 .lb-light {
-  width: 8px;
-  height: 8px;
+  width: 6.4px;
+  height: 6.4px;
   border-radius: 50%;
   display: inline-block;
 }
 
 .lb-light.lb-on {
   background: #3ddc84;
-  box-shadow: 0 0 8px rgba(61, 220, 132, 0.55);
+  box-shadow: 0 0 6.4px rgba(61, 220, 132, 0.55);
 }
 
 .lb-light.lb-off {
   background: #f05656;
-  box-shadow: 0 0 8px rgba(240, 86, 86, 0.45);
+  box-shadow: 0 0 6.4px rgba(240, 86, 86, 0.45);
 }
 
 /* ---- 面板内提示 ---- */
 .lb-panel-toast {
   position: absolute;
   left: 50%;
-  bottom: 80px;
+  bottom: 64px;
   transform: translateX(-50%);
   z-index: 30;
   max-width: 70%;
-  padding: 7px 14px;
-  border-radius: 7px;
-  font-size: 12px;
+  padding: 5.6px 11.2px;
+  border-radius: 5.6px;
+  font-size: 9.6px;
   line-height: 1.4;
   background: #232833;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  border: 0.8px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 6.4px 19.2px rgba(0, 0, 0, 0.45);
   color: #e8edf5;
   white-space: nowrap;
   overflow: hidden;
@@ -1421,48 +1496,48 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
 .lb-view-title {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 13px;
+  gap: 6.4px;
+  font-size: 10.4px;
   font-weight: 600;
   color: #e8edf5;
-  padding: 2px 4px 10px;
+  padding: 1.6px 3.2px 8px;
 }
 
 .lb-bg-grid {
   display: flex;
-  gap: 12px;
+  gap: 9.6px;
   flex-wrap: wrap;
-  padding: 4px;
+  padding: 3.2px;
 }
 
 .lb-preset-card {
-  width: 240px;
-  border-radius: 9px;
+  width: 192px;
+  border-radius: 7.2px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 0.8px solid rgba(255, 255, 255, 0.09);
   background: rgba(255, 255, 255, 0.02);
   cursor: pointer;
   transition: border-color 0.15s, transform 0.15s;
 }
 
 .lb-preset-card:hover {
-  transform: translateY(-1px);
+  transform: translateY(-0.8px);
   border-color: rgba(255, 255, 255, 0.14);
 }
 
 .lb-preset-card.lb-active {
   border-color: rgba(79, 227, 193, 0.55);
-  box-shadow: 0 0 0 1px rgba(79, 227, 193, 0.18);
+  box-shadow: 0 0 0 0.8px rgba(79, 227, 193, 0.18);
 }
 
 .lb-preset-thumb {
-  height: 112px;
+  height: 89.6px;
   position: relative;
   overflow: hidden;
   background:
-    radial-gradient(120px 80px at 22% 38%, rgba(79, 227, 193, 0.55), transparent 70%),
-    radial-gradient(150px 100px at 78% 65%, rgba(124, 92, 255, 0.55), transparent 72%),
-    radial-gradient(90px 70px at 50% 20%, rgba(255, 120, 180, 0.35), transparent 70%),
+    radial-gradient(96px 64px at 22% 38%, rgba(79, 227, 193, 0.55), transparent 70%),
+    radial-gradient(120px 80px at 78% 65%, rgba(124, 92, 255, 0.55), transparent 72%),
+    radial-gradient(72px 56px at 50% 20%, rgba(255, 120, 180, 0.35), transparent 70%),
     #10141b;
 }
 
@@ -1470,82 +1545,82 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
   content: '';
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.45) 1px, transparent 1px);
-  background-size: 22px 22px;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.45) 0.8px, transparent 0.8px);
+  background-size: 17.6px 17.6px;
   opacity: 0.25;
 }
 
 .lb-preset-body {
-  padding: 9px 11px 11px;
+  padding: 7.2px 8.8px 8.8px;
 }
 
 .lb-preset-name {
-  font-size: 12.5px;
+  font-size: 10px;
   font-weight: 600;
   color: #e8edf5;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4.8px;
 }
 
 .lb-preset-badge {
-  font-size: 10px;
-  padding: 0 5px;
-  line-height: 16px;
-  border-radius: 999px;
+  font-size: 8px;
+  padding: 0 4px;
+  line-height: 12.8px;
+  border-radius: 799.2px;
   background: rgba(79, 227, 193, 0.12);
   color: #4fe3c1;
 }
 
 .lb-preset-desc {
-  font-size: 11px;
+  font-size: 8.8px;
   color: #6b7688;
-  margin-top: 4px;
+  margin-top: 3.2px;
   line-height: 1.5;
 }
 
 .lb-lyric-toggle-row {
-  margin-top: 16px;
-  padding: 12px 14px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  margin-top: 12.8px;
+  padding: 9.6px 11.2px;
+  border-radius: 6.4px;
+  border: 0.8px solid rgba(255, 255, 255, 0.09);
   background: rgba(255, 255, 255, 0.02);
   display: flex;
   align-items: center;
-  gap: 12px;
-  max-width: 492px;
+  gap: 9.6px;
+  max-width: 393.6px;
 }
 
 .lb-toggle-label {
-  font-size: 12.5px;
+  font-size: 10px;
   color: #e8edf5;
 }
 
 .lb-toggle-sub {
-  font-size: 11px;
+  font-size: 8.8px;
   color: #6b7688;
-  margin-top: 2px;
+  margin-top: 1.6px;
 }
 
 .lb-switch {
   margin-left: auto;
-  width: 38px;
-  height: 22px;
-  border-radius: 999px;
+  width: 30.4px;
+  height: 17.6px;
+  border-radius: 799.2px;
   background: rgba(255, 255, 255, 0.12);
   position: relative;
   cursor: pointer;
   transition: background-color 0.18s;
-  flex: 0 0 38px;
+  flex: 0 0 30.4px;
 }
 
 .lb-switch::after {
   content: '';
   position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 16px;
-  height: 16px;
+  top: 2.4px;
+  left: 2.4px;
+  width: 12.8px;
+  height: 12.8px;
   border-radius: 50%;
   background: #e8edf5;
   transition: transform 0.18s;
@@ -1556,20 +1631,20 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
 }
 
 .lb-switch.lb-on::after {
-  transform: translateX(16px);
+  transform: translateX(12.8px);
   background: #4fe3c1;
 }
 
 /* 未登录任何在线平台时：歌单区折叠为一行提示，箭头指向右下角登录按钮 */
 .lb-login-backdrop {
   position: relative;
-  margin-bottom: 8px;
-  padding: 18px 20px 22px;
-  border: 1px dashed rgba(255, 255, 255, 0.16);
-  border-radius: 8px;
+  margin-bottom: 6.4px;
+  padding: 14.4px 16px 17.6px;
+  border: 0.8px dashed rgba(255, 255, 255, 0.16);
+  border-radius: 6.4px;
   background: rgba(255, 255, 255, 0.018);
   color: #b9c3d3;
-  font-size: 13px;
+  font-size: 10.4px;
   text-align: center;
   cursor: pointer;
   transition: border-color 0.15s, background-color 0.15s, color 0.15s;
@@ -1583,12 +1658,12 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
 
 .lb-login-backdrop-arrow {
   position: absolute;
-  right: 20px;
-  bottom: 10px;
-  width: 10px;
-  height: 10px;
-  border-right: 2px solid #4fe3c1;
-  border-bottom: 2px solid #4fe3c1;
+  right: 16px;
+  bottom: 8px;
+  width: 8px;
+  height: 8px;
+  border-right: 1.6px solid #4fe3c1;
+  border-bottom: 1.6px solid #4fe3c1;
   transform: rotate(45deg);
   animation: lb-point-login 1.4s ease-in-out infinite;
 }
@@ -1600,7 +1675,97 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
     opacity: 0.55;
   }
   50% {
-    transform: rotate(45deg) translate(3px, 3px);
+    transform: rotate(45deg) translate(2.4px, 2.4px);
     opacity: 1;
   }
+}
+
+/* ---- 播放列表面板（小弹窗） ---- */
+html[data-lb-surface="panel"] .lb-panel-root.lb-queue-root {
+  width: 100%;
+  height: 100%;
+}
+
+.lb-queue-head {
+  flex: 0 0 auto;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 6.4px;
+  padding: 0 9.6px;
+  border-bottom: 0.8px solid rgba(255, 255, 255, 0.09);
+}
+
+.lb-queue-title {
+  font-size: 10.4px;
+  font-weight: 600;
+  color: #e8edf5;
+}
+
+.lb-queue-count {
+  margin-left: auto;
+  font-size: 8.8px;
+  color: #6b7688;
+}
+
+.lb-queue-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 6.4px 6.4px 8px;
+}
+
+.lb-queue-list::-webkit-scrollbar {
+  width: 4.8px;
+}
+
+.lb-queue-list::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 4.8px;
+}
+
+.lb-queue-row {
+  display: flex;
+  align-items: center;
+  gap: 6.4px;
+  padding: 4.8px 6.4px;
+  border-radius: 4px;
+  font-size: 9.6px;
+  color: #93a0b3;
+}
+
+.lb-queue-row.lb-current {
+  background: rgba(79, 227, 193, 0.12);
+  color: #4fe3c1;
+}
+
+.lb-queue-index {
+  width: 14.4px;
+  text-align: right;
+  color: #6b7688;
+  font-size: 8.8px;
+  flex: 0 0 14.4px;
+}
+
+.lb-queue-row.lb-current .lb-queue-index {
+  color: #4fe3c1;
+}
+
+.lb-queue-title-text {
+  flex: 0 0 auto;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lb-queue-artist {
+  color: #6b7688;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lb-queue-row.lb-current .lb-queue-artist {
+  color: rgba(79, 227, 193, 0.72);
 }
