@@ -141,11 +141,16 @@
       var offBackendEvent = null;
       var toastTimer = 0;
       var lastNowKey = '';
+      var lastQueueKey = '';
+      var lastQueueScrollKey = '';
       var authInFlight = false;
       var authInitialized = false;
       var bgLoaded = false;
 
       vm.isPanel = false;
+      vm.isQueueMode = false;
+      vm.queue = [];
+      vm.queueIndex = -1;
       vm.view = 'playlist';
       vm.groups = [];
       vm.loginOpen = false;
@@ -386,11 +391,7 @@
           req = LB.api('/api/qq/user/playlists').then(function (data) {
             var raw = data && Array.isArray(data.playlists) ? data.playlists : [];
             var rows = raw
-              .filter(function (p) {
-                if (!p || !p.id) return false;
-                var name = String(p.name || p.title || '').trim();
-                return !/^(本地上传|直播歌单)$/.test(name);
-              })
+              .filter(function (p) { return p && p.id; })
               .map(function (p) {
                 return makePlaylist({
                   listId: 'qq:pl:' + String(p.id),
@@ -760,6 +761,40 @@
         });
       }
 
+      function pollQueue() {
+        if (destroyed) return;
+        var tp = window.threadPlayer;
+        if (!tp) return;
+        var list = Array.isArray(tp.playlist) ? tp.playlist : [];
+        var idx = Number(tp.index);
+        if (!isFinite(idx) || idx < 0 || idx >= list.length) idx = list.length ? 0 : -1;
+        var rows = list.map(function (t) {
+          return {
+            id: t && t.id ? String(t.id) : '',
+            title: String((t && (t.title || t.name)) || ''),
+            artist: String((t && t.artist) || ''),
+          };
+        });
+        var key = idx + '|' + rows.map(function (r) { return r.id + ':' + r.title; }).join('|');
+        if (key === lastQueueKey) return;
+        lastQueueKey = key;
+        $scope.$evalAsync(function () {
+          vm.queue = rows;
+          vm.queueIndex = idx;
+        });
+        var scrollKey = idx + '|' + rows.length;
+        if (scrollKey !== lastQueueScrollKey) {
+          lastQueueScrollKey = scrollKey;
+          setTimeout(function () {
+            if (destroyed) return;
+            try {
+              var el = document.querySelector('.lb-queue-row.lb-current');
+              if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' });
+            } catch (_) {}
+          }, 50);
+        }
+      }
+
       vm.isPlayingList = function (pl) {
         return !!(vm.now && vm.now.listId && pl && pl.listId === vm.now.listId);
       };
@@ -780,6 +815,63 @@
         if (!pl) return;
         pl.open = !pl.open;
         if (pl.open && !pl.loaded && !pl.loading) loadPlaylistTracks(pl);
+      };
+
+      vm.deleteLocalSong = function (pl, song, index, $event) {
+        if ($event && typeof $event.stopPropagation === 'function') $event.stopPropagation();
+        if (!pl || !song || !hasLB()) return;
+        var isCache = pl.kind === 'cache';
+        var request = null;
+        if (isCache) {
+          var key = String(song.cacheKey || '');
+          if (!key && song.id && String(song.id).indexOf('cache:') === 0) key = String(song.id).slice(6);
+          if (!key) key = String(song.id || '');
+          if (!key) return;
+          request = LB.api('/api/cache/audio/delete', {
+            method: 'POST',
+            body: { key: key, title: song.title || song.name || '', artist: song.artist || '' },
+          });
+        } else {
+          var relPath = String(song.localPath || '');
+          if (!relPath) return;
+          request = LB.api('/api/local/audio/delete', {
+            method: 'POST',
+            body: { path: relPath },
+          });
+        }
+        request.then(
+          function (res) {
+            if (!res || res.ok === false) {
+              showToast((res && res.error) || '删除失败', 'err');
+              return;
+            }
+            $scope.$evalAsync(function () {
+              if (Array.isArray(pl.tracks)) {
+                var at = pl.tracks.indexOf(song);
+                if (at < 0) at = Number(index);
+                if (at >= 0 && pl.tracks[at] === song) pl.tracks.splice(at, 1);
+                else pl.tracks = pl.tracks.filter(function (t) { return t !== song; });
+              }
+            });
+            showToast('已从本地删除', 'ok');
+            if (isCache) {
+              loadCacheTracks().then(function (tracks) {
+                if (destroyed) return;
+                $scope.$evalAsync(function () {
+                  pl.tracks = tracks;
+                  pl.loaded = true;
+                  pl.loading = false;
+                });
+              });
+            } else {
+              var localGroup = findGroup('local');
+              if (localGroup) loadUserPlaylists(localGroup);
+            }
+          },
+          function () {
+            showToast('删除失败', 'err');
+          }
+        );
       };
 
       vm.playSong = function (pl, song, index) {
@@ -1181,6 +1273,16 @@
         initialized = true;
         if (!isPanelSurface()) return;
         vm.isPanel = true;
+        try {
+          vm.isQueueMode = new URLSearchParams(window.location.search).get('mode') === 'queue';
+        } catch (_) {
+          vm.isQueueMode = false;
+        }
+        if (vm.isQueueMode) {
+          pollQueue();
+          nowTimer = setInterval(pollQueue, 300);
+          return;
+        }
         vm.groups = [
           createGroup('netease', '网易云音乐', '网', 'lb-p-netease', false),
           createGroup('qq', 'QQ音乐', 'Q', 'lb-p-qq', true),
