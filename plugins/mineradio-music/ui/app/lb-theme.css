@@ -309,6 +309,7 @@ html[data-lb-surface="widget"] .footer .main-info .detail .more-info .singer {
   font-size: 11px;
   line-height: 14px;
   color: #93a0b3;
+  padding-right: 22px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -348,12 +349,12 @@ html[data-lb-surface="widget"] .footer .main-info .detail .more-info .total::bef
   color: #6b7687;
 }
 
-/* 播放模式（循环）按钮：放到底行，进度条与时间之间 */
+/* 播放模式（循环）按钮：放到顶部控制行，“词”按钮左侧空位（约 x=114..134） */
 html[data-lb-surface="widget"] .footer .main-info .detail .ctrl {
   position: absolute;
-  top: auto;
-  right: 82px;
-  bottom: 7px;
+  top: 16px;
+  right: 186px;
+  bottom: auto;
   z-index: 2;
   display: flex;
   align-items: center;
@@ -587,8 +588,9 @@ html[data-lb-surface="widget"] .footer .right-control .lb-panel-entry .icon:hove
   background: transparent;
 }
 
+/* 标题右侧给顶部播放模式按钮留空（按钮占 detail 最右 20px，避免长标题压到按钮） */
 html[data-lb-surface="widget"] .footer .main-info .detail .title {
-  padding-right: 16px;
+  padding-right: 22px;
 }
 
 html[data-lb-surface="widget"] .footer .right-control .lb-widget-vol-btn,
@@ -1807,4 +1809,32 @@ html[data-lb-surface="panel"] .lb-panel-root.lb-queue-root {
 
 .lb-queue-row.lb-current .lb-queue-artist {
   color: rgba(79, 227, 193, 0.72);
+}
+
+/* ===========================================================================
+ * “无法播放”轻量小提示（widget / panel 通用）
+ * 半透明灰底白字，约 1 秒自动消失
+ * ========================================================================= */
+.lb-unplayable-toast {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2147483000;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(60, 64, 72, 0.72);
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.lb-unplayable-toast.lb-show {
+  opacity: 1;
 }
