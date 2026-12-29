@@ -1,7 +1,0 @@
-{
-  "version": "1.2.0",
-  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.29/LeagueBuddy-plugin-aram-quiz-1.2.0.zip",
-  "sha256": "bb17304b4aee1dd6a74228ad33defc8dec927c119951976c06c6f6e2f74db0f9",
-  "notes": "英雄问答 1.2.0：房间底部海克斯与出装知识问答卡片，每套 10 题且不重复英雄，支持卡片内切换题型与英雄数据面板。",
-  "minAppVersion": "1.3.0"
-}
