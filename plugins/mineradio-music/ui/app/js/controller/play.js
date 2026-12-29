@@ -191,6 +191,7 @@ angular.module('listenone').controller('PlayController', [
 
       $scope.applyGlobalShortcut();
       $scope.openLyricFloatingWindow();
+      if (isWidgetSurface()) $scope.loadBgLyricsSetting();
     };
 
     // 全局快捷键（插件 iframe 内不提供）
@@ -224,6 +225,82 @@ angular.module('listenone').controller('PlayController', [
           $scope.githubStatusText = GithubClient.github.getStatusText();
         });
       });
+    };
+
+    const BG_STORAGE_KEY = 'lb-light-bg:settings';
+    function isWidgetSurface() {
+      return (
+        document.documentElement.getAttribute('data-lb-surface') === 'widget' ||
+        (window.LB && window.LB.surface === 'widget')
+      );
+    }
+    function readBgSettingsFromBackend() {
+      if (typeof LB === 'undefined' || !LB || typeof LB.api !== 'function') {
+        return Promise.reject(new Error('插件后端未就绪'));
+      }
+      return LB.api('/api/lb/storage').then((payload) => {
+        const map = payload && (payload.data || payload);
+        let raw = map && typeof map === 'object' ? map[BG_STORAGE_KEY] : null;
+        if (typeof raw === 'string') {
+          try { raw = JSON.parse(raw); } catch (_) { raw = null; }
+        }
+        return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+      });
+    }
+    function applyBgLyricsSetting(settings) {
+      const enabled = settings && typeof settings.lyricsEnabled === 'boolean' ? settings.lyricsEnabled : true;
+      $scope.$evalAsync(() => {
+        $scope.bgLyricsEnabled = enabled;
+      });
+    }
+    $scope.bgLyricsEnabled = true;
+    $scope.lbLyricsBusy = false;
+    $scope.loadBgLyricsSetting = () => {
+      if (!isWidgetSurface()) return;
+      readBgSettingsFromBackend().then(applyBgLyricsSetting).catch(() => {});
+    };
+    $scope.toggleBgLyrics = () => {
+      if (!isWidgetSurface() || $scope.lbLyricsBusy) return;
+      if (typeof LB === 'undefined' || !LB || typeof LB.api !== 'function') {
+        notyf.warning('背景歌词开关失败：插件后端未就绪');
+        return;
+      }
+      $scope.lbLyricsBusy = true;
+      readBgSettingsFromBackend()
+        .catch(() => ({ lyricsEnabled: $scope.bgLyricsEnabled }))
+        .then((current) => {
+          const currentEnabled =
+            current && typeof current.lyricsEnabled === 'boolean'
+              ? current.lyricsEnabled
+              : $scope.bgLyricsEnabled !== false;
+          const next = Object.assign({}, current || {}, { lyricsEnabled: !currentEnabled });
+          $scope.$evalAsync(() => {
+            $scope.bgLyricsEnabled = !!next.lyricsEnabled;
+          });
+          return LB.api('/api/lb/storage', {
+            method: 'POST',
+            body: { key: BG_STORAGE_KEY, value: next },
+          }).then(
+            () => {
+              $scope.$evalAsync(() => {
+                $scope.lbLyricsBusy = false;
+              });
+            },
+            () => {
+              $scope.$evalAsync(() => {
+                $scope.lbLyricsBusy = false;
+                $scope.bgLyricsEnabled = !next.lyricsEnabled;
+              });
+              notyf.warning('背景歌词开关保存失败');
+            }
+          );
+        })
+        .catch(() => {
+          $scope.$evalAsync(() => {
+            $scope.lbLyricsBusy = false;
+          });
+          notyf.warning('背景歌词开关失败');
+        });
     };
 
     $scope.togglePlaylist = () => {
