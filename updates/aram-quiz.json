@@ -1,0 +1,7 @@
+{
+  "version": "1.3.0",
+  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.29/LeagueBuddy-plugin-aram-quiz-1.3.0.zip",
+  "sha256": "7a0dea3a58fa2bcd5818225dfff75f7fb42450603c74bccdc9ada938e13f217a",
+  "notes": "英雄问答 1.3.0：右下角改为「切换题库」按钮，点击向上展开题库列表，从多个题库中选一个并记住（当前含海克斯问答、出装问答）；设置页改为按显示数量控制卡片；提示文案精简。",
+  "minAppVersion": "1.3.0"
+}
