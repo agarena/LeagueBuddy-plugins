@@ -328,6 +328,16 @@ async function handle(req, res, url) {
     });
     return true;
   }
+  if (pn === '/api/local/lyric') {
+    if (method !== 'GET') return methodNotAllowed(res, 'GET');
+    const result = localMusic.readLyric(url.searchParams.get('path'));
+    if (!result.ok) {
+      sendJson(res, result.code === 'FORBIDDEN' ? 403 : 404, result);
+      return true;
+    }
+    sendJson(res, 200, result);
+    return true;
+  }
   if (pn === '/api/local/audio/delete') {
     if (method !== 'POST') return methodNotAllowed(res, 'POST');
     const body = await readJsonBody(req);
