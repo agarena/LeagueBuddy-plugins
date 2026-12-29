@@ -138,6 +138,17 @@
       if (!qsid) return '';
       return '/api/qishui/lyric?id=' + encodeURIComponent(qsid);
     }
+    if (provider === 'local' || String(track.id || '').indexOf('local:') === 0) {
+      var localPath = String(track.localPath || '');
+      if (!localPath) {
+        var rawLocalId = String(track.id || '');
+        if (rawLocalId.indexOf('local:') === 0) {
+          try { localPath = decodeURIComponent(rawLocalId.slice(6)); } catch (_) { localPath = rawLocalId.slice(6); }
+        }
+      }
+      if (!localPath) return '';
+      return '/api/local/lyric?path=' + encodeURIComponent(localPath);
+    }
     var id = track.id || '';
     if (!id) return '';
     return '/api/lyric?id=' + encodeURIComponent(id);
@@ -461,7 +472,7 @@
     var playing = !!(player.isPlaying || (a && a.playing));
     lyricsRoot.classList.toggle('is-paused', !playing);
 
-    var available = !mv.active && !!settings.lyricsEnabled && lyricStatus === 'ready' && lyricLines.length > 0 && !!player.track;
+    var available = !!settings.lyricsEnabled && lyricStatus === 'ready' && lyricLines.length > 0 && !!player.track;
     lyricsRoot.classList.toggle('is-hidden', !available);
     if (!available) {
       if (force) {
