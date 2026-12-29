@@ -91,6 +91,8 @@ function normalizeTrack(track) {
     if (track.mixSongId) out.mixSongId = track.mixSongId;
     if (track.hash) out.hash = track.hash;
   }
+  if (track.lb_list_id) out.lb_list_id = String(track.lb_list_id);
+  if (track.lb_list_title) out.lb_list_title = String(track.lb_list_title);
   return out;
 }
 
