@@ -11,6 +11,7 @@ const crypto = require('crypto');
 const config = require('./config.cjs');
 const { ensureDir, readJsonFile, writeJsonFile } = require('./util.cjs');
 const { audioExtForContentType, serveFileWithRange } = require('./media.cjs');
+const mvLibrary = require('./mv-library.cjs');
 
 const LIMIT_BYTES = 100 * 1024 * 1024;
 // 正在写入的临时文件，孤儿清理时跳过
@@ -357,6 +358,31 @@ function clear() {
   return removed;
 }
 
+function remove(key, opts) {
+  opts = opts || {};
+  const k = String(key == null ? '' : key).trim();
+  if (!k) return { ok: false, error: '缺少缓存标识', code: 'INVALID_KEY' };
+  const index = readIndex();
+  const item = index.items[k] || null;
+  let fileRemoved = false;
+  if (item) {
+    const file = entryFile(item);
+    delete index.items[k];
+    writeIndex(index);
+    if (file) {
+      try {
+        fs.unlinkSync(file);
+        fileRemoved = true;
+      } catch (_) {}
+    }
+  }
+  sweepOrphans();
+  const title = String(opts.title || (item && item.name) || '').trim();
+  const artist = String(opts.artist || (item && item.artist) || '').trim();
+  const mvRemoved = title && artist ? mvLibrary.removeBySong(title, artist) : [];
+  return { ok: true, found: !!item, key: k, fileRemoved, mvRemoved };
+}
+
 function serveFile(req, res, filePath, contentType) {
   return serveFileWithRange(req, res, filePath, contentType, { 'Cache-Control': 'no-store' });
 }
@@ -376,5 +402,6 @@ module.exports = {
   saveBuffer,
   list,
   clear,
+  remove,
   serveFile,
 };
