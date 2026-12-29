@@ -1,7 +1,7 @@
 {
-  "version": "2.0.19",
-  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.29/LeagueBuddy-plugin-mineradio-music-2.0.19.zip",
-  "sha256": "e3949c33223c8c6b8d880f7631fc0bc10aa5c59534532e50419e60e5501aecc8",
-  "notes": "音乐播放器 2.0.19：内置本地歌单改为《联盟音乐》，预置《孤勇者》《RISE》两首歌曲及歌词（不含 MV，使用律动背景）；本地分组标题直接显示本地路径，歌单行不再重复显示路径；小卡控制区左移避免与设置重叠，上一首左侧新增背景歌词显示开关（统一控制律动/MV 背景歌词）；修复打开/关闭设置面板时音乐卡顿。",
+  "version": "2.0.20",
+  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.29/LeagueBuddy-plugin-mineradio-music-2.0.20.zip",
+  "sha256": "13be94043ba3a511eab9b7de03472f153f9ba0b1276646ece6f9f188948ba072",
+  "notes": "音乐播放器 2.0.20：内置歌单《联盟音乐》新增《生来惹火》（K/DA《FIRESTARTER》官方 MV 版）及同名歌词；新增内置 MV 预览（720p、约 27MB，已裁掉结尾无声段）；无法播放提示改为半透明灰底白字小提示，约 1 秒自动消失；小卡播放顺序按钮移到顶部“词”按钮左侧；修复正在播放的本地歌单升级后不显示新增歌曲的问题。",
   "minAppVersion": "1.3.0"
 }
