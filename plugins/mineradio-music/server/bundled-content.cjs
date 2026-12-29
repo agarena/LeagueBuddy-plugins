@@ -106,6 +106,49 @@ function seedBundledContent() {
       }
     }
   }
+  // 2.0.18 曾内置「联盟经典」歌单，2.0.19 起改为「联盟音乐」；
+  // 仅当旧歌单里只有我们当年放进去的那首歌时才自动移除，避免误删用户自己的文件。
+  const legacyKey = 'local-music:联盟经典';
+  if (state.items[legacyKey]) {
+    const legacyDir = path.join(config.paths.localMusicDir, '联盟经典');
+    const newDir = path.join(config.paths.localMusicDir, '联盟音乐');
+    if (fs.existsSync(legacyDir) && fs.existsSync(newDir)) {
+      try {
+        const entries = fs.readdirSync(legacyDir, { withFileTypes: true });
+        const onlyBundled = entries.every((e) => e.isFile() && !e.isSymbolicLink() && e.name === '孤勇者 - 陈奕迅.mp3');
+        if (onlyBundled) {
+          fs.rmSync(legacyDir, { recursive: true, force: true });
+          delete state.items[legacyKey];
+          changed = true;
+        }
+      } catch (_) {}
+    }
+  }
+  // 2.0.18 曾给孤勇者内置过测试 MV；现在内置歌曲只用律动，不再带 MV。
+  // 仅当目录内容确实是我们当年放进去的那套测试素材时才移除。
+  const legacyMvKey = 'mv:孤勇者 - 陈奕迅';
+  if (state.items[legacyMvKey]) {
+    const mvDir = path.join(config.paths.mvDir, '孤勇者 - 陈奕迅');
+    if (fs.existsSync(mvDir)) {
+      try {
+        const entries = fs.readdirSync(mvDir, { withFileTypes: true });
+        const names = new Set(entries.filter((e) => e.isFile() && !e.isSymbolicLink()).map((e) => e.name));
+        const allowed = new Set(['video.mp4', 'lyrics.lrc', 'meta.json']);
+        let ours = entries.length > 0 && entries.every((e) => e.isFile() && !e.isSymbolicLink() && allowed.has(e.name));
+        if (ours) {
+          try {
+            const meta = JSON.parse(fs.readFileSync(path.join(mvDir, 'meta.json'), 'utf8'));
+            ours = !!(meta && meta.title === '孤勇者' && meta.artist === '陈奕迅');
+          } catch (_) { ours = false; }
+        }
+        if (ours) {
+          fs.rmSync(mvDir, { recursive: true, force: true });
+          delete state.items[legacyMvKey];
+          changed = true;
+        }
+      } catch (_) {}
+    }
+  }
   if (changed) writeSeeded(state);
   return { copied, skipped };
 }
