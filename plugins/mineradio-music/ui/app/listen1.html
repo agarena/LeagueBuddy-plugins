@@ -120,7 +120,8 @@
               <div class="lb-platform-head" ng-click="vm.toggleGroup(group)">
                 <span class="lb-p-icon" ng-class="group.iconClass">{{ group.icon }}</span>
                 <span class="lb-platform-name">{{ group.name }}</span>
-                <span class="lb-platform-count" ng-if="!group.loading">{{ group.playlists.length }} 个歌单</span>
+                <span class="lb-platform-count" ng-if="!group.loading && group.key !== 'local'">{{ group.playlists.length }} 个歌单</span>
+                <span class="lb-platform-count lb-platform-path" ng-if="!group.loading && group.key === 'local' && group.localPath" ng-click="$event.stopPropagation()" title="{{ group.localPath }}">{{ group.localPath }}</span>
                 <span class="lb-platform-count" ng-if="group.loading">加载中...</span>
                 <span class="lb-platform-arrow">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
@@ -141,7 +142,6 @@
                     <span class="lb-rec-tag lb-tag-mine" ng-if="!pl.recommended && pl.kind !== 'cache'">我的歌单</span>
                     <span class="lb-rec-tag lb-tag-cache" ng-if="pl.kind === 'cache'">本地缓存</span>
                     <span class="lb-playing-tag" ng-if="vm.isPlayingList(pl)">正在播放</span>
-                    <span class="lb-playlist-path" ng-if="pl.path">（{{ pl.path }}）</span>
                   </div>
                   <div class="lb-playlist-body" ng-if="pl.open">
                     <div class="lb-empty-hint" ng-if="pl.loading">加载中...</div>
@@ -2123,6 +2123,15 @@
                   </div>
                   <div class="footer">
                     <div class="left-control">
+                      <span
+                        class="lb-bg-lyric-btn"
+                        ng-class="{'lb-on': bgLyricsEnabled}"
+                        ng-click="toggleBgLyrics()"
+                        role="button"
+                        tabindex="0"
+                        title="{{ bgLyricsEnabled ? '隐藏背景歌词' : '显示背景歌词' }}"
+                        aria-label="背景歌词显示"
+                      >词</span>
                       <span class="icon li-previous" prev-track=""></span>
                       <span
                         class="icon li-play play"
