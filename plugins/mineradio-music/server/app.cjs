@@ -13,6 +13,7 @@ const path = require('path');
 const crypto = require('crypto');
 const config = require('./config.cjs');
 const libraryApi = require('./library-api.cjs');
+const bundledContent = require('./bundled-content.cjs');
 const {
   UA,
   ensureDir,
@@ -196,6 +197,7 @@ function createService({ dataDir, cacheDir, pluginDir, hostRequest, log, api }) 
   try {
     if (!fs.existsSync(anonToken)) fs.writeFileSync(anonToken, '', 'utf8');
   } catch (_) {}
+  try { bundledContent.seedBundledContent(); } catch (_) {}
 
   const core = require('./mineradio-core.cjs');
   const bridge = require('./lb-bridge.cjs');
