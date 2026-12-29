@@ -337,11 +337,40 @@ angular.module('listenone').controller('PlayController', [
     $scope.myProgress = 0;
     $scope.changingProgress = false;
 
+    // 轻量“无法播放”小提示：半透明灰底白字，约 1 秒后自动消失，重复触发不叠加
+    let unplayableToastEl = null;
+    let unplayableToastHideTimer = null;
+    let unplayableToastRemoveTimer = null;
+    function showUnplayableToast() {
+      if (!document.body) return;
+      if (!unplayableToastEl || !unplayableToastEl.parentNode) {
+        unplayableToastEl = document.createElement('div');
+        unplayableToastEl.className = 'lb-unplayable-toast';
+        unplayableToastEl.textContent = '无法播放';
+        document.body.appendChild(unplayableToastEl);
+      }
+      unplayableToastEl.classList.add('lb-show');
+      if (unplayableToastHideTimer) clearTimeout(unplayableToastHideTimer);
+      if (unplayableToastRemoveTimer) clearTimeout(unplayableToastRemoveTimer);
+      // 800ms 开始淡出（180ms 过渡），1000ms 移除，总展示约 1 秒
+      unplayableToastHideTimer = setTimeout(() => {
+        if (unplayableToastEl) unplayableToastEl.classList.remove('lb-show');
+      }, 800);
+      unplayableToastRemoveTimer = setTimeout(() => {
+        if (unplayableToastEl && unplayableToastEl.parentNode) {
+          unplayableToastEl.parentNode.removeChild(unplayableToastEl);
+        }
+        unplayableToastEl = null;
+        unplayableToastHideTimer = null;
+        unplayableToastRemoveTimer = null;
+      }, 1000);
+    }
+
     $scope.copyrightNotice = () => {
-      notyf.info(i18next.t('_COPYRIGHT_ISSUE'), true);
+      showUnplayableToast();
     };
     $scope.failAllNotice = () => {
-      notyf.warning(i18next.t('_FAIL_ALL_NOTICE'), true);
+      showUnplayableToast();
     };
 
     // 下载当前曲目（仅平台曲目 netease/qq/qishui；本地曲与缓存曲不显示按钮）
@@ -543,7 +572,7 @@ angular.module('listenone').controller('PlayController', [
             break;
           }
           case 'PLAY_FAILED': {
-            notyf.info(i18next.t('_COPYRIGHT_ISSUE'), true);
+            showUnplayableToast();
             break;
           }
 
