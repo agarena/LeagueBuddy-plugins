@@ -41,8 +41,8 @@ class qq {
   }
 
   static _hotPlaylists() {
+    // 热门歌曲由每日推荐使用，推荐歌单不再包含，避免重复
     return [
-      { id: 'qqplaylist_srch_hot', keyword: '热门歌曲', title: 'QQ音乐 · 热门歌曲' },
       { id: 'qqplaylist_srch_mandarin', keyword: '华语流行', title: 'QQ音乐 · 华语流行' },
       { id: 'qqplaylist_srch_classic', keyword: '经典老歌', title: 'QQ音乐 · 经典老歌' },
     ];
