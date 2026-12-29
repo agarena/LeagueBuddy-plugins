@@ -4,8 +4,10 @@
  * 本地音乐 / 播放缓存 / 下载 相关 HTTP 路由：
  *   GET  /api/local/playlists
  *   GET  /api/local/audio?path=
+ *   POST /api/local/audio/delete
  *   GET  /api/cache/audio
  *   GET  /api/audio/cache?key=
+ *   POST /api/cache/audio/delete
  *   POST /api/cache/audio/clear
  *   POST /api/download
  *   GET  /api/mv/resolve?title=&artist=
@@ -326,9 +328,35 @@ async function handle(req, res, url) {
     });
     return true;
   }
+  if (pn === '/api/local/audio/delete') {
+    if (method !== 'POST') return methodNotAllowed(res, 'POST');
+    const body = await readJsonBody(req);
+    const result = localMusic.deleteAudio(body && body.path);
+    if (!result.ok) {
+      const status = result.code === 'FORBIDDEN' ? 403 : (result.code === 'NOT_FOUND' ? 404 : 409);
+      sendJson(res, status, result);
+      return true;
+    }
+    sendJson(res, 200, result);
+    return true;
+  }
   if (pn === '/api/cache/audio') {
     if (method !== 'GET') return methodNotAllowed(res, 'GET');
     sendJson(res, 200, audioCache.list());
+    return true;
+  }
+  if (pn === '/api/cache/audio/delete') {
+    if (method !== 'POST') return methodNotAllowed(res, 'POST');
+    const body = await readJsonBody(req);
+    const result = audioCache.remove(body && body.key, {
+      title: body && body.title,
+      artist: body && body.artist,
+    });
+    if (!result.ok) {
+      sendJson(res, 400, result);
+      return true;
+    }
+    sendJson(res, 200, result);
     return true;
   }
   if (pn === '/api/cache/audio/clear') {
