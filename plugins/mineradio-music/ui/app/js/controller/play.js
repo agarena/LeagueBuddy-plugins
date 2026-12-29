@@ -231,14 +231,14 @@ angular.module('listenone').controller('PlayController', [
         document.documentElement.getAttribute('data-lb-surface') === 'widget' ||
         (window.LB && window.LB.surface === 'widget');
       if (isWidget) {
-        // widget 不显示播放列表，改为打开完整播放面板
+        // widget 的“播放列表”按钮：打开当前播放列表面板（不是完整设置面板）
         try {
           if (
             window.lbPlugin &&
             window.lbPlugin.panel &&
             typeof window.lbPlugin.panel.open === 'function'
           ) {
-            window.lbPlugin.panel.open('player');
+            window.lbPlugin.panel.open('playlist');
           }
         } catch (e) {
           // 预览环境可能没有宿主 SDK，忽略
