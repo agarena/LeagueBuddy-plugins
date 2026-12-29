@@ -10,7 +10,7 @@
 | 插件 ID | 名称 | 版本 | 许可证 | 源码目录 | 说明 |
 | --- | --- | --- | --- | --- | --- |
 | `aram-quiz` | 英雄问答 | 1.2.0 | MIT | [`plugins/aram-quiz/`](plugins/aram-quiz/) | 房间底部小卡片：海克斯知识问答与出装知识问答，数据来自 OP.GG 海斗数据 |
-| `mineradio-music` | 音乐播放器 | 2.0.20 | GPL-3.0-only | [`plugins/mineradio-music/`](plugins/mineradio-music/) | 背景视觉预设与歌词、本地 MV 播放、房间音乐小卡与完整音乐面板，支持网易云音乐、QQ 音乐、汽水音乐、本地歌单、播放缓存与下载 |
+| `mineradio-music` | 音乐播放器 | 2.0.21 | GPL-3.0-only | [`plugins/mineradio-music/`](plugins/mineradio-music/) | 背景视觉预设与歌词、本地 MV 播放、房间音乐小卡与完整音乐面板，支持网易云音乐、QQ 音乐、汽水音乐、本地歌单、播放缓存与下载 |
 | `game-recorder-lite` | 游戏录制 | 1.2.1 | GPL-3.0-only | [`plugins/game-recorder-lite/`](plugins/game-recorder-lite/) | 后台 90 秒环形缓冲录屏与系统声音采集，五杀/阵亡/抢龙自动切片，自带 FFmpeg 与录音器 |
 
 ## 安装方法
@@ -19,7 +19,7 @@
 
 1. 打开 [Releases](https://github.com/agarena/LeagueBuddy-plugins/releases) 页面，下载需要的插件压缩包：
    - `LeagueBuddy-plugin-aram-quiz-1.2.0.zip`
-   - `LeagueBuddy-plugin-mineradio-music-2.0.20.zip`
+   - `LeagueBuddy-plugin-mineradio-music-2.0.21.zip`
    - `LeagueBuddy-plugin-game-recorder-lite-1.2.1.zip`
 2. 打开 LeagueBuddy 宿主，进入 **设置 → 插件 → 从 ZIP 安装**，选择下载的 zip 压缩包。
 3. 插件压缩包根目录为对应插件 ID 文件夹（内含 `plugin.json`），宿主安装器可直接识别。
@@ -61,7 +61,7 @@
 | 资产文件 | 说明 |
 | --- | --- |
 | `LeagueBuddy-plugin-aram-quiz-1.2.0.zip` | 英雄问答 1.2.0 完整安装包 |
-| `LeagueBuddy-plugin-mineradio-music-2.0.20.zip` | 音乐播放器 2.0.20 完整安装包（含运行时 `node_modules`） |
+| `LeagueBuddy-plugin-mineradio-music-2.0.21.zip` | 音乐播放器 2.0.21 完整安装包（含运行时 `node_modules`） |
 | `LeagueBuddy-plugin-game-recorder-lite-1.2.1.zip` | 游戏录制 1.2.1 完整安装包（含运行时 `bin/ffmpeg.exe` 与 `bin/audiocap.exe`） |
 
 说明：
