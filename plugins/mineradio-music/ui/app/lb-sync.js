@@ -13,6 +13,7 @@
   if (!LB) return;
 
   var surface = LB.surface === 'widget' ? 'widget' : 'panel';
+  var queueMode = surface === 'panel' && /[?&]mode=queue(?:&|$)/.test(String(window.location.search || ''));
   var ownerName = surface === 'panel' ? 'panel' : 'widget';
   var clientId = surface + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
 
@@ -41,6 +42,7 @@
   // 供面板等界面以 owner 身份执行播放器操作：非 owner 时先认领并排队，拿到所有权后再执行
   LB.runAsOwner = function (fn) {
     if (typeof fn !== 'function') return;
+    if (queueMode) return;
     if (isOwner) {
       try { fn(window.threadPlayer); } catch (_) {}
       return;
@@ -782,7 +784,7 @@
   }
 
   function handleOwnerChanged(nextOwner) {
-    if (!nextOwner) return;
+    if (!nextOwner || queueMode) return;
     var nextIsOwner = nextOwner === ownerName;
     if (nextIsOwner === isOwner) return;
     var tp = window.threadPlayer;
@@ -838,6 +840,13 @@
   }
 
   function claimCurrent() {
+    if (queueMode) {
+      return safeApi('/api/player/state').then(function (state) {
+        if (state) {
+          try { applyRemoteState(state, { resumeAudio: false }); } catch (_) {}
+        }
+      });
+    }
     return safeApi('/api/player/claim', {
       method: 'POST',
       body: { owner: ownerName, clientId: clientId },
@@ -859,6 +868,7 @@
   }
 
   function ensureOwnership() {
+    if (queueMode) return Promise.resolve(false);
     if (isOwner) return Promise.resolve(true);
     if (surface === 'panel' && releasing) return Promise.resolve(false);
     if (ensurePromise) return ensurePromise;
@@ -1010,7 +1020,7 @@
       }
     }, true);
     document.addEventListener('pointerdown', function () {
-      if (!isOwner) ensureOwnership();
+      if (!isOwner && !queueMode) ensureOwnership();
     }, true);
   }
 
@@ -1064,7 +1074,13 @@
     if (heartbeatTimer) return;
     heartbeatTimer = setInterval(function () {
       if (!started) return;
-      if (isOwner) {
+      if (queueMode) {
+        safeApi('/api/player/state').then(function (state) {
+          if (state) {
+            try { applyRemoteState(state, { resumeAudio: false }); } catch (_) {}
+          }
+        });
+      } else if (isOwner) {
         safeApi('/api/player/heartbeat', {
           method: 'POST',
           body: { owner: ownerName, clientId: clientId },
@@ -1125,7 +1141,7 @@
     }
     LB.onBackendEvent(handleBackendEvent);
 
-    if (surface === 'panel') {
+    if (surface === 'panel' && !queueMode) {
       window.addEventListener('pagehide', releasePanel);
       window.addEventListener('beforeunload', releasePanel);
     }
@@ -1133,7 +1149,7 @@
     claimCurrent().then(startTimers, startTimers);
 
     window.addEventListener('pagehide', function () {
-      if (surface === 'panel') releasing = true;
+      if (surface === 'panel' && !queueMode) releasing = true;
       if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = 0; }
       if (pushTimer) { clearInterval(pushTimer); pushTimer = 0; }
       if (mirrorTimer) { clearInterval(mirrorTimer); mirrorTimer = 0; }
