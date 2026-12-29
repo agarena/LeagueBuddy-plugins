@@ -627,7 +627,8 @@
 
       function loadPlaylistTracks(pl) {
         if (!pl || pl.loading) return;
-        if (isActivePlaylist(pl)) {
+        var preferPrefetched = pl.kind === 'local' && Array.isArray(pl.prefetched) && pl.prefetched.length > 0;
+        if (isActivePlaylist(pl) && !preferPrefetched) {
           var activeQueue = getQueueTracksForList(pl.listId);
           if (activeQueue.length) {
             pl.tracks = cloneQueueTracks(activeQueue);
@@ -845,6 +846,12 @@
         if (!pl) return;
         pl.open = !pl.open;
         if (!pl.open) return;
+        var preferPrefetched = pl.kind === 'local' && Array.isArray(pl.prefetched) && pl.prefetched.length > 0;
+        if (preferPrefetched) {
+          if (!pl.loading) loadPlaylistTracks(pl);
+          setTimeout(scrollCurrentSongIntoView, 120);
+          return;
+        }
         if (isActivePlaylist(pl)) {
           var activeQueue = getQueueTracksForList(pl.listId);
           if (activeQueue.length) {
