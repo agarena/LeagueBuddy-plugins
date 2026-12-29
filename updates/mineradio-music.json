@@ -1,7 +1,7 @@
 {
-  "version": "2.0.17",
-  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.29/LeagueBuddy-plugin-mineradio-music-2.0.17.zip",
-  "sha256": "ef5cd8037244dfa70949eb51954dc18df2c5ab6b5ba97c52e782ca312c4b118b",
-  "notes": "音乐播放器 2.0.17：删除本地/缓存歌曲时，如果当前播放队列正是该歌单，会同步从播放队列移除并刷新播放列表；删除正在播放的歌曲会自动切换到下一首（最后一首则停止并清空队列）。",
+  "version": "2.0.18",
+  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.29/LeagueBuddy-plugin-mineradio-music-2.0.18.zip",
+  "sha256": "9850a0f3b599578d6225933216bddbfd2a15ca2faa322195850cd0ceba2d7ecf",
+  "notes": "音乐播放器 2.0.18：内置本地歌单《联盟经典》，包含《孤勇者》歌曲与配套 MV、歌词；首次安装或升级后启动即可直接播放和测试。",
   "minAppVersion": "1.3.0"
 }
