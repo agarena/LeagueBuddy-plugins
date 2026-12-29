@@ -386,7 +386,11 @@
           req = LB.api('/api/qq/user/playlists').then(function (data) {
             var raw = data && Array.isArray(data.playlists) ? data.playlists : [];
             var rows = raw
-              .filter(function (p) { return p && p.id; })
+              .filter(function (p) {
+                if (!p || !p.id) return false;
+                var name = String(p.name || p.title || '').trim();
+                return !/^(本地上传|直播歌单)$/.test(name);
+              })
               .map(function (p) {
                 return makePlaylist({
                   listId: 'qq:pl:' + String(p.id),
