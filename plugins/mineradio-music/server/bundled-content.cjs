@@ -16,6 +16,13 @@ const KINDS = [
   { name: 'mv', dest: () => config.paths.mvDir },
 ];
 
+// 2.0.20 起在已有内置歌单里追加的文件。老用户 data 里已有目录标记，
+// 不会再整目录复制；这里按文件级标记逐个补拷新增文件。
+const SUPPLEMENT_FILES = [
+  { kind: 'local-music', dir: '联盟音乐', file: '生来惹火 - K／DA.mp3' },
+  { kind: 'local-music', dir: '联盟音乐', file: '生来惹火 - K／DA.lrc' },
+];
+
 function markerPath() {
   return path.join(config.paths.dataDir, '.bundled-seeded.json');
 }
@@ -104,6 +111,37 @@ function seedBundledContent() {
       } catch (_) {
         // 单个内置目录复制失败不影响插件启动，下次启动会重试
       }
+    }
+  }
+  // 已有内置歌单补拷新增文件（2.0.20 起）：只在目录标记已存在、文件级标记缺失时处理。
+  // 歌单目录已被用户删掉则不重建，只写标记跳过；单首文件被删后也不会在下次启动塞回来。
+  for (const item of SUPPLEMENT_FILES) {
+    const dirKey = item.kind + ':' + item.dir;
+    const fileKey = dirKey + '/' + item.file;
+    if (!state.items[dirKey] || state.items[fileKey]) continue;
+    const kindDef = KINDS.find((k) => k.name === item.kind);
+    if (!kindDef) continue;
+    const destDir = path.join(kindDef.dest(), item.dir);
+    if (!fs.existsSync(destDir)) {
+      state.items[fileKey] = { at: Date.now(), skipped: 'dir-removed' };
+      changed = true;
+      continue;
+    }
+    const srcFile = path.join(bundledRoot, item.kind, item.dir, item.file);
+    if (!fs.existsSync(srcFile)) continue;
+    const destFile = path.join(destDir, item.file);
+    if (fs.existsSync(destFile)) {
+      state.items[fileKey] = { at: Date.now(), existing: true };
+      changed = true;
+      continue;
+    }
+    try {
+      fs.copyFileSync(srcFile, destFile);
+      state.items[fileKey] = { at: Date.now() };
+      changed = true;
+      copied += 1;
+    } catch (_) {
+      // 复制失败不写标记，下次启动重试
     }
   }
   // 2.0.18 曾内置「联盟经典」歌单，2.0.19 起改为「联盟音乐」；
