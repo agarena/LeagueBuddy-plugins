@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN" data-lb-surface="background">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>音乐视觉背景</title>
+    <link rel="stylesheet" href="background.css" />
+    <script src="/__lb/sdk.js"></script>
+  </head>
+  <body>
+    <canvas id="bg" aria-hidden="true"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <div class="bg-lyrics is-hidden" id="bgLyrics" aria-live="off">
+      <div class="lyric-current" id="lyricCurrent"></div>
+      <div class="lyric-tr" id="lyricTr"></div>
+      <div class="lyric-next" id="lyricNext"></div>
+    </div>
+    <script src="bridge.js"></script>
+    <script src="engine.js"></script>
+    <script src="background.js"></script>
+  </body>
+</html>

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>英雄数据</title>
+  <link rel="stylesheet" href="./hero-data.css">
+</head>
+<body data-mode="item">
+  <div id="app" class="app">
+    <aside class="side">
+      <div class="search-wrap">
+        <input id="searchInput" class="search" type="search" placeholder="搜索英雄名称或称号" autocomplete="off" spellcheck="false" aria-label="搜索英雄">
+      </div>
+      <div id="championList" class="champion-list" role="listbox" aria-label="英雄列表"></div>
+    </aside>
+    <main id="detail" class="detail" aria-live="polite"></main>
+  </div>
+  <script src="/__lb/sdk.js"></script>
+  <script src="./hero-data.js"></script>
+</body>
+</html>

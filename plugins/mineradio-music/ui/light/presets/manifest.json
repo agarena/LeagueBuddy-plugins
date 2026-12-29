@@ -1,0 +1,8 @@
+[
+  {
+    "id": "aurora-particles",
+    "name": "极光粒子",
+    "description": "极光光团、节拍光环、环形频谱与漂浮粒子",
+    "entry": "presets/aurora-particles.js"
+  }
+]

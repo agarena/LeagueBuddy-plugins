@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN" data-lb-surface="panel">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>背景预设与字幕</title>
+    <link rel="stylesheet" href="panel.css" />
+    <script src="/__lb/sdk.js"></script>
+  </head>
+  <body>
+    <div class="panel">
+      <header class="panel-head">
+        <h1>视觉预设</h1>
+        <p>选择背景视觉预设并调节律动与歌词样式，改动会实时保存并同步到房间背景。</p>
+      </header>
+
+      <section class="preview-wrap" aria-label="预设实时预览">
+        <canvas id="preview" class="preview-canvas"></canvas>
+      </section>
+
+      <section class="preset-section">
+        <div class="section-title">预设</div>
+        <div id="presetList" class="preset-list" role="listbox" aria-label="视觉预设列表"></div>
+      </section>
+
+      <section class="controls">
+        <div class="control-row">
+          <label class="control-label" for="intensity">律动强度</label>
+          <input id="intensity" class="control-range" type="range" min="0.4" max="1.6" step="0.05" />
+          <span class="control-value" data-value="intensity">1.00</span>
+        </div>
+        <div class="control-row">
+          <label class="control-label" for="particleCount">粒子数量</label>
+          <input id="particleCount" class="control-range" type="range" min="0" max="120" step="1" />
+          <span class="control-value" data-value="particleCount">46</span>
+        </div>
+        <div class="control-row">
+          <label class="control-label" for="lyricsOpacity">歌词透明度</label>
+          <input id="lyricsOpacity" class="control-range" type="range" min="0.15" max="0.9" step="0.01" />
+          <span class="control-value" data-value="lyricsOpacity">0.42</span>
+        </div>
+        <div class="control-row">
+          <label class="control-label" for="lyricsScale">歌词大小</label>
+          <input id="lyricsScale" class="control-range" type="range" min="0.75" max="1.35" step="0.01" />
+          <span class="control-value" data-value="lyricsScale">1.00</span>
+        </div>
+        <div class="control-row">
+          <label class="control-label" for="lyricsOffsetY">歌词上下位置</label>
+          <input id="lyricsOffsetY" class="control-range" type="range" min="40" max="75" step="1" />
+          <span class="control-value" data-value="lyricsOffsetY">58</span>
+        </div>
+        <div class="control-row control-row-toggles">
+          <label class="toggle-item" for="lyricsEnabled">
+            <input id="lyricsEnabled" class="control-check" type="checkbox" />
+            <span>背景歌词</span>
+          </label>
+          <label class="toggle-item" for="showTranslation">
+            <input id="showTranslation" class="control-check" type="checkbox" />
+            <span>显示译文</span>
+          </label>
+        </div>
+      </section>
+
+      <footer class="panel-foot">
+        <button id="resetBtn" class="reset-btn" type="button">恢复默认</button>
+      </footer>
+    </div>
+    <script src="bridge.js"></script>
+    <script src="engine.js"></script>
+    <script src="panel.js"></script>
+  </body>
+</html>

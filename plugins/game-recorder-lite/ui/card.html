@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>游戏录制</title>
+  <link rel="stylesheet" href="./card.css">
+</head>
+<body>
+  <div id="app" class="card-app">
+    <!-- 1. 顶部：是否启用（总开关）与当前状态 -->
+    <section class="top-section">
+      <div class="top-row">
+        <div class="title-wrap">
+          <span class="title">游戏录制</span>
+          <span id="status-inline" class="status-inline is-idle"><i class="dot"></i><span id="status-inline-text">连接中</span></span>
+        </div>
+        <button id="enable-btn" type="button" class="enable-switch" role="switch" aria-checked="true" aria-label="自动录制总开关" title="开启或关闭后台自动循环录制（不影响已保存的成片）">
+          <span class="enable-label">自动录制</span>
+          <span class="switch-track"><span class="switch-thumb"></span></span>
+        </button>
+      </div>
+      <div id="status-sub" class="status-sub" title="">正在连接录制后端…</div>
+    </section>
+
+    <!-- 2. 启用了哪些规则：6 个独立小按钮（每个 ≤4 字短名），点击直接开关 -->
+    <section class="rules-section">
+      <div id="rules-grid" class="rules-grid" role="group" aria-label="自动切片规则开关"></div>
+    </section>
+
+    <!-- 3. 成片历史（最近 10 条滚动查看，点文件名本地打开，右侧显示总占用与 10G 上限） -->
+    <section class="history-section">
+      <div class="sec-head">
+        <span id="history-title" class="sec-title">剪辑记录</span>
+        <span id="storage-usage" class="storage-usage" title="">0 B / 10 GB</span>
+      </div>
+      <div id="active-job" class="active-job hidden"></div>
+      <div id="clip-list" class="clip-list"></div>
+    </section>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+  <script src="/__lb/sdk.js"></script>
+  <script src="./card.js"></script>
+</body>
+</html>

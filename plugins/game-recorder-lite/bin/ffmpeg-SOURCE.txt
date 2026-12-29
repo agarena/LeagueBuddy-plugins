@@ -1,0 +1,40 @@
+FFmpeg 二进制来源与对应源码声明（Corresponding Source Statement）
+=================================================================
+
+生成时间：2026-12-29T00:38:25.821Z
+
+1. 本二进制是什么
+   文件位置：bin/ffmpeg.exe
+   版本字符串：ffmpeg version N-131011-gd65878e7c9-20261228 Copyright (c) 2000-2026 the FFmpeg developers
+   文件大小：174769152 字节
+   文件 SHA-256：9c40f7c1fe1a6da9c498e4888c494ca9880d197e8a608223470a8b326f56c496
+   来源发行包文件名：ffmpeg-N-131011-gd65878e7c9-win64-gpl.zip
+   来源发行包下载地址：https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-28-13-27/ffmpeg-N-131011-gd65878e7c9-win64-gpl.zip
+   来源发行包大小：208021610 字节
+   来源发行包 SHA-256：21281f5ccd4380d33b92364c6bdde291ca132729719537cf4cef40c821e4a5fb
+   修改声明：本 ffmpeg.exe 直接取自上述官方发行包内的 bin/ffmpeg.exe，未做任何修改、重编译或重新打包（仅解压原样放置）。
+
+2. 许可证
+   本构建为 GPL 构建（--enable-gpl），随包许可证全文见同目录 LICENSE.txt（即发行包内原始 LICENSE.txt，GNU General Public License v3 文本），插件根目录 LICENSE 亦为其副本。
+   该构建内嵌了 x264（libx264，GPL）与 FFmpeg 的 GPL 组件，因此整个 ffmpeg 二进制按 GPL-3.0 发布。插件本体（Node.js 后端与界面、C# 音频采集器源码）同样以 GPL-3.0-only 许可证公开发布。
+
+3. 对应源码（Corresponding Source）
+   FFmpeg 精确版本标识：N-131011-gd65878e7c9-20261228
+   FFmpeg Git Commit：d65878e7c9
+   FFmpeg 精确 commit 源码归档（GitHub）：https://github.com/FFmpeg/FFmpeg/archive/d65878e7c9.tar.gz
+   FFmpeg 官方 Git 仓库：https://git.ffmpeg.org/ffmpeg.git （检出提交 d65878e7c9）
+   x264 精确源码提交（来自 BtbN 构建脚本 50-x264.sh 锁定值）：0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee
+   x264 源码仓库：https://code.videolan.org/videolan/x264.git （检出提交 0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee）
+   x264 镜像归档：https://github.com/mirror/x264/archive/0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee.tar.gz
+
+4. 构建脚本与完整构建参数（如何构建出完全相同的二进制）
+   构建系统仓库：BtbN / FFmpeg-Builds（现 GitHub 组织 FFmpeg-Builds）
+   构建脚本精确标签源码树：https://github.com/FFmpeg-Builds/FFmpeg-Builds/tree/autobuild-2026-12-28-13-27
+   构建脚本下载：https://github.com/FFmpeg-Builds/FFmpeg-Builds/archive/refs/tags/autobuild-2026-12-28-13-27.tar.gz
+   构建变体：target = win64，variant = gpl（variants/win64-gpl.sh，包含 windows-install-static.sh 与 defaults-gpl.sh）
+   变体配置开关：--enable-gpl --enable-version3 --disable-debug（非 shared 静态链接，无外部 DLL 依赖）
+   FFmpeg ./configure 实际参数：--prefix=/ffbuild/prefix --pkg-config-flags=--static --pkg-config=pkg-config --cross-prefix=x86_64-w64-mingw32- --arch=x86_64 --target-os=mingw32 --enable-gpl --enable-version3 --disable-debug --disable-w32threads --enable-pthreads --enable-iconv --enable-zlib --enable-libxml2 --enable-libzimg --enable-libvmaf --disable-libxcb --disable-xlib --enable-fontconfig --enable-libharfbuzz --enable-libfreetype --enable-libfribidi --enable-lcms2 --enable-vulkan --enable-libdav1d --enable-libvorbis --enable-librav1e --enable-librsvg --disable-libpulse --enable-gmp --enable-lzma --enable-liblcevc-dec --enable-opencl --enable-amf --enable-libaom --enable-avisynth --enable-chromaprint --enable-libdavs2 --enable-libdvdread --enable-libdvdnav --disable-libfdk-aac --enable-ffnvcodec --enable-cuda-llvm --enable-frei0r --enable-libgme --enable-libkvazaar --enable-libaribb24 --enable-libaribcaption --enable-libass --enable-libbluray --enable-libcurl --enable-libjxl --enable-libmp3lame --enable-libopus --enable-libplacebo --enable-librist --enable-libssh --enable-libtheora --enable-libvpx --enable-libwebp --enable-libzmq --enable-lv2 --enable-libvpl --enable-openal --enable-liboapv --enable-libopencore-amrnb --enable-libopencore-amrwb --enable-libopenh264 --enable-libopenjpeg --enable-libopenmpt --enable-librubberband --enable-schannel --enable-sdl2 --enable-libsnappy --enable-libsoxr --enable-libsrt --enable-libsvtav1 --enable-libtwolame --enable-libuavs3d --disable-libdrm --enable-vaapi --enable-vapoursynth --enable-libvidstab --enable-libvvenc --disable-whisper --enable-libx264 --enable-libx265 --enable-libxavs2 --enable-libxvid --disable-libzvbi --extra-cflags=-DLIBTWOLAME_STATIC --extra-cxxflags= --extra-libs=-lgomp --extra-ldflags=-pthread --extra-ldexeflags= --cc=x86_64-w64-mingw32-gcc --cxx=x86_64-w64-mingw32-g++ --ar=x86_64-w64-mingw32-gcc-ar --ranlib=x86_64-w64-mingw32-gcc-ranlib --nm=x86_64-w64-mingw32-gcc-nm --extra-version=20261228 libavutil 61. 22.101 / 61. 22.101
+   官方构建方式（仓库 build.sh）：在 Debian/Ubuntu Docker 交叉编译镜像中，按 scripts.d/ 顺序构建各依赖（含 50-x264.sh、50-amf.sh、50-ffnvcodec.sh、50-onevpl.sh、50-openh264.sh 等，commit 均在各脚本 SCRIPT_COMMIT 字段固定），随后执行上述 ./configure 与 make -j && make install，打包 bin/ 与 LICENSE.txt。
+
+5. 调用方式说明
+   本插件通过操作系统进程方式（Node.js child_process.spawn）启动 bin/ffmpeg.exe 与 bin/audiocap.exe，不将其链接进插件进程地址空间。插件全部源码（.cjs / .js / .cs）均以明文形式包含在本插件目录内，可自由查看与修改。

@@ -1,0 +1,15 @@
+# 运行时数据、缓存与个人配置（不进入源码仓库）
+plugins/*/data/
+plugins/*/cache/
+plugins/*/.workbuddy/
+plugins/*/fixtures/
+plugins/*/scripts/
+plugins/*/tests/
+*.cookie
+qishui-token.json
+*.pem
+*.key
+
+# 运行时依赖与二进制（由 GitHub Release 安装包提供，不进入 git 仓库）
+plugins/mineradio-music/node_modules/
+plugins/game-recorder-lite/bin/ffmpeg.exe

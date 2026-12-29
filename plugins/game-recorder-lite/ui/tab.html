@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>录制</title>
+  <link rel="stylesheet" href="./tab.css">
+</head>
+<body>
+  <div class="page">
+    <header class="page-header">
+      <div>
+        <h1>游戏录制</h1>
+        <p class="sub" id="subtitle">90 秒环形缓冲 · 游戏窗口 gfxcapture 优先 · 系统声音同步录制</p>
+      </div>
+      <div class="header-actions">
+        <button class="btn primary" id="btn-toggle-enabled">加载中...</button>
+        <button class="btn" id="btn-restart">重启录制器</button>
+        <button class="btn" id="btn-redetect">重新检测编码器</button>
+      </div>
+    </header>
+
+    <div class="notice hidden" id="banner-notice"></div>
+
+    <section class="status-grid" id="status-cards">
+      <div class="stat-card">
+        <div class="stat-label">采集与捕获源</div>
+        <div class="stat-value" id="st-source">-</div>
+        <div class="stat-desc" id="st-source-desc">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">编码器与规格</div>
+        <div class="stat-value" id="st-encoder">-</div>
+        <div class="stat-desc" id="st-encoder-desc">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">声音（音画同步）</div>
+        <div class="stat-value" id="st-audio">-</div>
+        <div class="stat-desc" id="st-audio-desc">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">90 秒环形缓冲</div>
+        <div class="stat-value" id="st-ring">-</div>
+        <div class="stat-desc" id="st-ring-desc">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Live Client 事件源</div>
+        <div class="stat-value" id="st-live">-</div>
+        <div class="stat-desc" id="st-live-desc">-</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <h2>手动保存与切片窗口</h2>
+        <span class="hint">无损整段拼接：片头片尾会比设定多 0～2 秒整段余量</span>
+      </div>
+      <div class="form-row wrap">
+        <label>全局事前（pre）秒数
+          <input type="number" min="0" max="60" step="1" data-setting="preSeconds" id="inp-pre">
+        </label>
+        <label>全局事后（post）秒数
+          <input type="number" min="0" max="60" step="1" data-setting="postSeconds" id="inp-post">
+        </label>
+        <label>手动默认事前秒数
+          <input type="number" min="0" max="90" step="1" data-setting="manualPreSeconds" id="inp-mpre">
+        </label>
+        <label>手动默认事后秒数（0=立即）
+          <input type="number" min="0" max="60" step="1" data-setting="manualPostSeconds" id="inp-mpost">
+        </label>
+        <button class="btn primary" id="btn-save-manual">手动存片段</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <h2>自动切片规则</h2>
+        <span class="hint">默认只对自己五杀/多杀/阵亡生效；按事件 ID 去重，进局首帧不误报</span>
+      </div>
+      <div class="rules-grid" id="rules-grid"></div>
+    </section>
+
+    <details class="panel">
+      <summary class="panel-title summary">捕获与编码高级设置（点击展开）</summary>
+      <div class="form-row wrap adv-row">
+        <label>捕获方式
+          <select data-setting="captureMode" id="inp-capture-mode">
+            <option value="auto">auto（窗口优先，失败回退显示器）</option>
+            <option value="gfxcapture">gfxcapture（强制窗口捕获）</option>
+            <option value="ddagrab">ddagrab（显示器捕获）</option>
+          </select>
+        </label>
+        <label>回退显示器索引
+          <input type="number" min="0" max="15" step="1" data-setting="monitorIndex" id="inp-monitor">
+        </label>
+        <label>游戏窗口进程名
+          <input type="text" data-setting="gameWindowExe" id="inp-winexe" placeholder="League of Legends.exe">
+        </label>
+        <label>输出分辨率
+          <select data-setting="resolution" id="inp-resolution">
+            <option value="1920x1080">1920×1080（1080p60）</option>
+            <option value="1280x720">1280×720（720p60）</option>
+          </select>
+        </label>
+        <label class="inline-check"><input type="checkbox" data-setting="audioEnabled" id="chk-audio"> 录制系统声音（WASAPI 环回）</label>
+      </div>
+      <div class="form-row wrap adv-row">
+        <label class="grow">自定义 ffmpeg.exe 路径（留空使用插件自带）
+          <input type="text" data-setting="ffmpegPath" id="inp-ffmpeg" placeholder="留空使用 bin/ffmpeg.exe">
+        </label>
+      </div>
+      <div class="mono-info" id="ffmpeg-info"></div>
+      <div class="tested-list" id="tested-list"></div>
+    </details>
+
+    <section class="panel">
+      <div class="panel-title">
+        <h2>进行中任务</h2>
+        <span class="hint" id="jobs-hint"></span>
+      </div>
+      <div id="jobs-list" class="jobs-list"><div class="empty">暂无进行中的切片任务</div></div>
+      <div id="failed-list" class="failed-list"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <h2>已保存片段（data/clips/）</h2>
+        <button class="btn sm" id="btn-open-folder">打开文件夹</button>
+      </div>
+      <div id="clips-list" class="clips-list"><div class="empty">还没有保存过片段</div></div>
+    </section>
+
+    <div class="toast hidden" id="toast"></div>
+  </div>
+
+  <script src="/__lb/sdk.js"></script>
+  <script src="./tab.js"></script>
+</body>
+</html>

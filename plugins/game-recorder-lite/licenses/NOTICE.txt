@@ -1,0 +1,7 @@
+第三方组件许可证与源码索引
+==========================
+
+- 插件自身代码（main.cjs、server/、ui/、tools/audiocap/AudioCap.cs）：GPL-3.0-only，完整源码随包附带。
+- FFmpeg：GPL-3.0（本构建开启 --enable-gpl），许可证全文见 bin/LICENSE.txt；精确源码与构建说明见 bin/ffmpeg-SOURCE.txt。
+- libx264（FFmpeg 内静态链接）：GPL-2.0-or-later（允许按 GPL-3.0 组合分发），精确 commit 与源码地址见 bin/ffmpeg-SOURCE.txt。
+- FFmpeg 内其他静态编译组件（如 nv-codec-headers（MIT）、AMF 头文件（MIT）、libvpl/oneVPL（MIT）、libdav1d（BSD-2-Clause）、libopenh264（BSD-2-Clause 源码）、winpthreads/mingw-w64（MIT/BSD 等））：其各自许可证文本与对应 commit 可在上方 BtbN 标签源码树的 scripts.d/ 与 FFmpeg 仓库中查看，构建时按 BtbN 构建脚本从上游精确 commit 拉取。
