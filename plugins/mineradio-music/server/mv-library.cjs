@@ -216,10 +216,35 @@ function readLyric(id) {
   }
 }
 
+// 删除与歌曲匹配的全部 MV 文件夹（含其中的 video.mp4 与 lyrics.lrc）
+function removeBySong(title, artist) {
+  const key = makeKey(title, artist);
+  if (!key) return [];
+  const removed = [];
+  for (const { id, scanned } of scanAll()) {
+    const meta = scanned.meta;
+    let matched = makeKey(meta.title, meta.artist) === key;
+    if (!matched) {
+      for (const alias of meta.aliases) {
+        if (makeKey(alias.title, alias.artist) === key) { matched = true; break; }
+      }
+    }
+    if (!matched) continue;
+    const folder = resolveFolder(id);
+    if (!folder) continue;
+    try {
+      fs.rmSync(folder, { recursive: true, force: true });
+      removed.push(id);
+    } catch (_) {}
+  }
+  return removed;
+}
+
 module.exports = {
   normalizeKey,
   list,
   resolve,
   getMv,
   readLyric,
+  removeBySong,
 };
