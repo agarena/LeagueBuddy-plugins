@@ -89,6 +89,13 @@
     try { return decodeURIComponent(s.slice(6)); } catch (_) { return s.slice(6); }
   }
 
+  function copyListMeta(out, src) {
+    if (!out) return out;
+    if (src && src.lb_list_id) out.lb_list_id = String(src.lb_list_id);
+    if (src && src.lb_list_title) out.lb_list_title = String(src.lb_list_title);
+    return out;
+  }
+
   function trackToBackend(track) {
     if (!track || typeof track !== 'object') return null;
     var parsed = parseListen1Id(track.id);
@@ -107,7 +114,7 @@
       }
       if (!localPath) localPath = decodeLocalPath(localId);
       if (!localPath) return null;
-      return {
+      return copyListMeta({
         provider: 'local',
         source: 'local',
         id: localId,
@@ -117,7 +124,7 @@
         cover: '',
         duration: Number(track.duration) || 0,
         localPath: localPath,
-      };
+      }, track);
     }
 
     if (provider === 'cache') {
@@ -128,7 +135,7 @@
       }
       if (!cacheKey) return null;
       var cacheCover = track.lbCover != null ? String(track.lbCover) : String(track.img_url || '');
-      return {
+      return copyListMeta({
         provider: 'cache',
         source: 'cache',
         id: cacheKey,
@@ -138,7 +145,7 @@
         cover: cacheCover,
         duration: Number(track.duration) || 0,
         cacheKey: cacheKey,
-      };
+      }, track);
     }
 
     var id = parsed && parsed.provider === provider
@@ -147,7 +154,7 @@
     if (!id) return null;
     var mid = provider === 'qq' ? String(track.mid || id) : '';
     var cover = track.lbCover != null ? String(track.lbCover) : String(track.img_url || '');
-    return {
+    return copyListMeta({
       provider: provider,
       id: id,
       mid: mid,
@@ -159,7 +166,7 @@
       cover: cover,
       duration: Number(track.duration) || 0,
       fee: track.fee != null ? track.fee : 0,
-    };
+    }, track);
   }
 
   function backendTrackToListen1(t) {
@@ -176,7 +183,7 @@
       if (!localPath) localPath = decodeLocalPath(localId);
       if (!localPath) return null;
       var localCover = String(t.cover || '');
-      return {
+      return copyListMeta({
         id: localId,
         title: String(t.name || t.title || localPath),
         artist: String(t.artist || ''),
@@ -192,14 +199,14 @@
         fee: 0,
         localPath: localPath,
         disabled: false,
-      };
+      }, t);
     }
 
     if (provider === 'cache') {
       var cacheKey = String(t.cacheKey || t.id || '');
       if (!cacheKey) return null;
       var cacheCoverRaw = String(t.cover || '');
-      return {
+      return copyListMeta({
         id: 'cache:' + cacheKey,
         title: String(t.name || t.title || ''),
         artist: String(t.artist || ''),
@@ -215,7 +222,7 @@
         fee: 0,
         cacheKey: cacheKey,
         disabled: false,
-      };
+      }, t);
     }
 
     var id = String(t.id != null ? t.id : (t.mid || ''));
@@ -245,7 +252,7 @@
       track.qqId = t.qqId || '';
     }
     if (provider === 'qishui') track.providerSongId = id;
-    return track;
+    return copyListMeta(track, t);
   }
 
   // 供 player_thread 恢复 mineradio-last-playback-v1 快照时复用
