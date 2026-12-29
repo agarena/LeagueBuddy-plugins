@@ -1,7 +1,7 @@
 {
-  "version": "1.2.3",
-  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.29/LeagueBuddy-plugin-game-recorder-lite-1.2.3.zip",
-  "sha256": "17ab42e8f518cbd2992b5b8b743c873ef01dcd41592c4fbd76743fa853db8e4c",
-  "notes": "游戏录制 1.2.3：修复点成片在文件管理器定位（explorer /select + 路径探测与错误回传）；同一对局同一规则多片段自动无损拼接并附同名 JSON 逐段明细，跨规则独立保留重叠片段；兼容旧版散片归局拼接。",
+  "version": "1.2.4",
+  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.29/LeagueBuddy-plugin-game-recorder-lite-1.2.4.zip",
+  "sha256": "febd0891e3007f878940a1abebebe17bc4574fd730eb30c09b74fcb6138a1128",
+  "notes": "游戏录制 1.2.4：修复点成片在文件管理器中定位时 explorer /select 参数引号被二次转义、导致始终打开「文档」的问题（改为 /select, 与路径分两参数传，中文/空格路径均正确定位）。",
   "minAppVersion": "1.3.0"
 }

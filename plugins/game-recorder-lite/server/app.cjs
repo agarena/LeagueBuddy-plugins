@@ -550,7 +550,7 @@ function createService(options = {}) {
     return candidates[0]
   }
 
-  // 在文件管理器中定位成片（explorer /select,"<path>"）。监听子进程 error，避免 ENOENT 变成
+  // 在文件管理器中定位成片（explorer /select, <path>）。监听子进程 error，避免 ENOENT 变成
   // 未捕获异常并误报「已定位」；只有 spawn 真正成功才回 ok:true。
   function openClipFolder(id) {
     const explorer = resolveExplorerPath()
@@ -559,7 +559,10 @@ function createService(options = {}) {
       const clip = storage.getClip(String(id))
       if (clip && safeFileInside(clipsDir, clip.filePath)) target = clip.filePath
     }
-    const args = target === clipsDir ? [target] : [`/select,"${target}"`]
+    // /select, 与路径必须分成两个参数：Node 在 Windows 上会对含空格的第二个参数自动加引号。
+    // 若拼成单个 `/select,"<path>"` 并自带引号，Node 会二次转义其中的引号，explorer 解析失败后
+    // 回退打开默认的「文档」文件夹（点任何成片都是同一个路径）。
+    const args = target === clipsDir ? [target] : ['/select,', target]
     return new Promise((resolve, reject) => {
       let child
       try {

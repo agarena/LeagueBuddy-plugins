@@ -8,10 +8,18 @@ LeagueBuddy 的自包含录屏切片插件：**不用 OBS、不用虚拟声卡�
 
 - GitHub 源码目录：https://github.com/agarena/LeagueBuddy-plugins/tree/main/plugins/game-recorder-lite
 - 更新源（`updateUrl`）：https://raw.githubusercontent.com/agarena/LeagueBuddy-plugins/main/updates/game-recorder-lite.json
-- 当前版本：`1.2.3`
-- 发布包：`LeagueBuddy-plugin-game-recorder-lite-1.2.3.zip`（zip 根目录 `game-recorder-lite/`，上传到 GitHub Release 资产，不进 git 仓库）
+- 当前版本：`1.2.4`
+- 发布包：`LeagueBuddy-plugin-game-recorder-lite-1.2.4.zip`（zip 根目录 `game-recorder-lite/`，上传到 GitHub Release 资产，不进 git 仓库）
 - 发布规则：每次升级必须先递增 `plugin.json` 的 `version`（semver，例如 `1.2.1` → `1.2.2`），随后自动发布到 GitHub：打包干净 zip（排除 `data/`、`cache/`、`fixtures/`、`.workbuddy/`、`scripts/`、`tests/`、临时/个人文件与凭证；保留 `LICENSE`、`README.md`、`licenses/`、`main.cjs`、`plugin.json`、`server/`、`ui/`、`tools/` 及运行时 `bin/ffmpeg.exe`、`bin/audiocap.exe`）→ 上传 GitHub Release 资产 → 计算 SHA-256 并更新仓库 `updates/game-recorder-lite.json`（`version`/`zipUrl`/`sha256`/`notes`/`minAppVersion`）→ commit/push → 验证 raw JSON 与 zip 下载 sha256 一致；不得只改本地不发布。
 - 说明：`bin/ffmpeg.exe`（约 167MB）只进 Release 安装包 zip，不提交到 git 仓库（见仓库 `.gitignore`）；`bin/audiocap.exe`、`bin/ffmpeg-SOURCE.txt`、`bin/LICENSE.txt` 随源码进仓库。
+
+## 路径与写入边界（不同用户安装路径不同也能用）
+
+- 所有路径都以插件自身目录为根，**运行时动态计算，不含任何写死的盘符或用户目录**：`pluginDir = __dirname`（或宿主 `LB_PLUGIN_DIR`）、`dataDir = pluginDir/data`、`cacheDir = pluginDir/cache`、`clipsDir = dataDir/clips`、`ringDir = cacheDir/ring`、`cacheTmpDir = cacheDir/tmp`。装到哪个用户、哪个盘，数据就落在那个插件目录的 `data/` 与 `cache/` 下（即 `<插件目录>/data/clips/`）。
+- 进程 `TEMP`/`TMP`/`TMPDIR` 全部重定向到 `cacheDir/tmp`，子进程继承，杜绝向系统临时目录写文件。
+- **插件自身产生的所有文件写入**都只在 `data/` 与 `cache/` 内：成片 MP4 与同名 `.json` 明细、索引 `clips-index.json`、设置、子进程登记表、编码器缓存、环形分段、拼接临时文件。
+- **插件目录外不写任何文件**。仅调用 Windows 自带程序完成只读/执行类操作：`explorer.exe /select, <绝对路径>`（在文件管理器中定位成片，只定位不写）、`powershell.exe`（仅备用「默认播放器打开」和只读查询残留进程命令行）、`taskkill.exe`（清理本插件残留子进程）。网络只连本机回环 `127.0.0.1`（游戏事件接口 2999、本地预览 HTTP、audiocap TCP 音频流）。
+- 说明：文件管理器定位必须传**绝对路径**（`explorer.exe` 是系统进程，工作目录不是插件目录，相对路径无法定位）；这个绝对路径由插件自身位置拼出，因此天然适配每个用户不同的安装位置，无需也不可写死。
 
 ---
 
@@ -25,7 +33,7 @@ LeagueBuddy 的自包含录屏切片插件：**不用 OBS、不用虚拟声卡�
 3. 装好后有两处界面可用（后端 `autoStart: true` 会自动拉起）：
    - **组队房间底部的插件卡片区**：和音乐播放器、英雄问答等插件卡片并排显示「游戏录制」小卡片，能直接开关录制、开关规则、点文件名在文件管理器中定位成片。
    - **顶栏「录制」页签**：完整功能页，用来调前后秒数、规则范围、在线预览播放等详细设置。
-4. 如果之前已经装过旧版：再执行一次「设置 → 插件 → 从文件夹安装」选同一目录即可升级到 **1.2.3**（宿主升级会保留 `data/`、`cache/` 和卡片位置；规则配置会自动收敛为当前的「五杀、阵亡、抢龙」三条，旧的已移除规则开关不会残留）。覆盖安装后记得在「设置 → 插件」里把本插件关掉再打开一次（或重启 LeagueBuddy），让后台进程加载新代码。
+4. 如果之前已经装过旧版：再执行一次「设置 → 插件 → 从文件夹安装」选同一目录即可升级到 **1.2.4**（宿主升级会保留 `data/`、`cache/` 和卡片位置；规则配置会自动收敛为当前的「五杀、阵亡、抢龙」三条，旧的已移除规则开关不会残留）。覆盖安装后记得在「设置 → 插件」里把本插件关掉再打开一次（或重启 LeagueBuddy），让后台进程加载新代码。
 5. 想卸载：在宿主的插件管理里卸载即可；卸载前先把想要的 MP4 从 `data/clips/` 拷走（或在「录制」页点「所在位置」找到文件）。
 
 > 小提示：本源码目录里已经留了一段约 36 秒的实测桌面样片，方便你直接双击试听试看：
