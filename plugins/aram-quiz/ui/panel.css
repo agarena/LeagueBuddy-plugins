@@ -186,9 +186,25 @@ body[data-mode="augment"] .app {
 .foot-text.ok { color: var(--ok); }
 .foot-text.bad { color: var(--bad); }
 .foot .btn { height: 22px; padding: 0 6px; }
-/* 右下角题型切换按钮：低调弱化，与「下一题」主操作区分 */
+/* 右下角「切换题库」按钮：低调弱化，与「下一题」主操作区分 */
 .mode-switch { color: var(--muted); border-color: transparent; background: transparent; }
 .mode-switch:hover { color: var(--accent); border-color: var(--accent-line); background: var(--accent-soft); }
+/* 向上展开的题库选择菜单 */
+.bank-menu {
+  position: absolute; right: 8px; bottom: 34px; z-index: 5;
+  display: flex; flex-direction: column; gap: 2px; min-width: 96px; padding: 3px;
+  border: 1px solid var(--line-strong); border-radius: var(--g-r);
+  background: #262b35; box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.35);
+}
+.bank-menu-item {
+  display: flex; align-items: center; justify-content: flex-start;
+  height: 24px; padding: 0 7px; border: 0; border-radius: var(--g-r-sm);
+  background: transparent; color: var(--text-2);
+  font-size: var(--g-fs-xs); line-height: 1; text-align: left; cursor: pointer;
+  white-space: nowrap;
+}
+.bank-menu-item:hover { background: var(--panel-hover); color: var(--text); }
+.bank-menu-item.active { color: var(--accent); background: var(--accent-soft); font-weight: 700; }
 .btn {
   flex: none;
   display: inline-flex; align-items: center; justify-content: center;

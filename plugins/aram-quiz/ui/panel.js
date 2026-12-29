@@ -1,8 +1,8 @@
 (function () {
   'use strict';
 
-  // SLOT 固定为这张卡片绑定的宿主面板标识（来自 HTML 的 body data-mode），用于持久化题型偏好；
-  // MODE 为当前实际渲染的题型，可在卡片内切换（augment <-> item）。
+  // SLOT 固定为这张卡片绑定的宿主面板标识（来自 HTML 的 body data-mode），用于持久化题库偏好；
+  // MODE 为当前实际渲染的题库 id，可在卡片内通过「切换题库」菜单从多个题库中选一个。
   var SLOT = document.body && document.body.getAttribute('data-mode') === 'item' ? 'item' : 'augment';
   var MODE = SLOT;
   var activeCleanup = null;
@@ -15,11 +15,25 @@
   // 游戏原版稀有度枚举（kSilver=1 / kGold=4 / kPrismatic=8）对应的官方等级图标
   var RARITY_ICONS = { 1: 'silver', 4: 'gold', 8: 'prismatic' };
 
+  // 题库注册表：以后新增题库只需在此加一项并实现对应的 init 函数
+  var BANKS = [
+    { id: 'augment', label: '海克斯问答', heroDataPanel: 'hero-data-augment', mount: initAugment },
+    { id: 'item', label: '出装问答', heroDataPanel: 'hero-data-item', mount: initItem },
+  ];
+
   var server = { base: '', token: '', pending: null };
   var toastTimer = 0;
 
+  function bankById(id) {
+    for (var i = 0; i < BANKS.length; i += 1) {
+      if (BANKS[i].id === id) return BANKS[i];
+    }
+    return null;
+  }
+
   function heroDataPanel() {
-    return MODE === 'item' ? 'hero-data-item' : 'hero-data-augment';
+    var bank = bankById(MODE);
+    return (bank && bank.heroDataPanel) || 'hero-data-augment';
   }
 
   function el(tag, className, text) {
@@ -100,7 +114,7 @@
       return fetch(url, { headers: { 'X-LB-Token': server.token } })
         .then(function (resp) { return resp.json().catch(function () { return null; }); })
         .then(function (data) {
-          return data && (data.mode === 'augment' || data.mode === 'item') ? data.mode : SLOT;
+          return data && bankById(data.mode) ? data.mode : SLOT;
         })
         .catch(function () { return SLOT; });
     }).catch(function () { return SLOT; });
@@ -117,30 +131,55 @@
     }).catch(function () { /* 保存失败不影响本轮切换 */ });
   }
 
-  // 右下角题型切换按钮
+  // 右下角「切换题库」按钮：点击向上展开题库列表，从多个题库中选一个
+  var bankMenuEl = null;
+
+  function closeBankMenu() {
+    if (bankMenuEl && bankMenuEl.parentNode) bankMenuEl.parentNode.removeChild(bankMenuEl);
+    bankMenuEl = null;
+  }
+
+  function selectBank(id) {
+    closeBankMenu();
+    if (!bankById(id) || id === MODE) return;
+    saveMode(id);
+    mountMode(id);
+  }
+
+  function toggleBankMenu() {
+    if (bankMenuEl) {
+      closeBankMenu();
+      return;
+    }
+    var menu = el('div', 'bank-menu');
+    BANKS.forEach(function (bank) {
+      var item = el('button', 'bank-menu-item' + (bank.id === MODE ? ' active' : ''), bank.label);
+      item.type = 'button';
+      if (bank.id === MODE) item.setAttribute('aria-current', 'true');
+      item.addEventListener('click', function () { selectBank(bank.id); });
+      menu.appendChild(item);
+    });
+    appEl.appendChild(menu);
+    bankMenuEl = menu;
+  }
+
   function buildModeSwitchBtn() {
-    var next = MODE === 'augment' ? 'item' : 'augment';
-    var label = next === 'item' ? '切装备' : '切海克斯';
-    var btn = el('button', 'btn mode-switch', label);
+    var btn = el('button', 'btn mode-switch', '切换题库');
     btn.type = 'button';
-    btn.title = next === 'item' ? '切换为出装问答' : '切换为海克斯问答';
-    btn.addEventListener('click', function () { switchMode(); });
+    btn.title = '切换题库';
+    btn.addEventListener('click', function () { toggleBankMenu(); });
     return btn;
   }
 
-  function switchMode() {
-    var next = MODE === 'augment' ? 'item' : 'augment';
-    saveMode(next);
-    mountMode(next);
-  }
-
   function mountMode(mode) {
+    closeBankMenu();
     if (typeof activeCleanup === 'function') activeCleanup();
     activeCleanup = null;
     MODE = mode;
     if (document.body) document.body.setAttribute('data-mode', mode);
     contentEl.textContent = '';
-    activeCleanup = mode === 'item' ? initItem() : initAugment();
+    var bank = bankById(mode);
+    activeCleanup = (bank ? bank.mount : initAugment)();
   }
 
   // ---------------------------------------------------------------------------
