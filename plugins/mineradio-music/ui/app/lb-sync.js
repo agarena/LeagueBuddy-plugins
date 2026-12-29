@@ -33,6 +33,7 @@
   var ensurePromise = null;
   var ensureRetryTimer = 0;
   var releasing = false;
+  var ownershipEpoch = 0;
   var ACTION_TIMEOUT_MS = 3000;
   var CLAIM_RETRY_MS = 500;
 
@@ -779,10 +780,13 @@
 
   function adoptOwnership(state) {
     if (surface === 'panel' && releasing) return;
+    ownershipEpoch += 1;
     isOwner = true;
     remoteMirror = null;
+    var hasQueued = queuedActions.length > 0;
     if (state && (state.track || (Array.isArray(state.queue) && state.queue.length))) {
-      try { applyRemoteState(state, { resumeAudio: !!state.isPlaying }); } catch (_) {}
+      // 有排队动作（例如面板点歌切换队列）时先不恢复旧音频，避免切歌前短暂播放旧曲
+      try { applyRemoteState(state, { resumeAudio: !hasQueued && !!state.isPlaying }); } catch (_) {}
     }
     if (!pendingSeek) {
       try { pushLocal(true); } catch (_) {}
@@ -799,14 +803,15 @@
       isOwner = true;
       remoteMirror = null;
       lastMirrorPlaying = null;
+      var epoch = ++ownershipEpoch;
       safeApi('/api/player/state').then(function (state) {
-        if (!isOwner) return;
+        if (!isOwner || epoch !== ownershipEpoch) return;
         if (state && state.owner && state.owner !== ownerName) {
           handleOwnerChanged(state.owner);
           return;
         }
         if (state && (state.track || (Array.isArray(state.queue) && state.queue.length))) {
-          try { applyRemoteState(state, { resumeAudio: !!state.isPlaying }); } catch (_) {}
+          try { applyRemoteState(state, { resumeAudio: !!state.isPlaying && !queuedActions.length }); } catch (_) {}
         }
         if (!pendingSeek) {
           try { pushLocal(true); } catch (_) {}
@@ -814,6 +819,7 @@
         flushQueuedActions();
       });
     } else {
+      ownershipEpoch += 1;
       isOwner = false;
       pendingSeek = null;
       remoteMirror = null;
@@ -870,6 +876,14 @@
         if (res.state) {
           try { applyRemoteState(res.state, { resumeAudio: false }); } catch (_) {}
         }
+      }
+    }).catch(function () {});
+  }
+
+  function mirrorCurrent() {
+    return safeApi('/api/player/state').then(function (state) {
+      if (state) {
+        try { applyRemoteState(state, { resumeAudio: false }); } catch (_) {}
       }
     }).catch(function () {});
   }
@@ -1027,7 +1041,10 @@
       }
     }, true);
     document.addEventListener('pointerdown', function () {
-      if (!isOwner && !queueMode) ensureOwnership();
+      // 只有小卡（widget）在任意点击时自动认领；面板打开/滚动/点设置不应抢走音频所有权，
+      // 否则打开或关闭设置面板时会在两个 iframe 之间来回暂停/恢复，导致音乐卡顿。
+      // 面板只有在真正点击播放控制（runAsOwner）时才认领所有权。
+      if (!isOwner && !queueMode && surface === 'widget') ensureOwnership();
     }, true);
   }
 
@@ -1097,12 +1114,9 @@
             try { handleOwnerChanged(res.owner); } catch (_) {}
           }
         });
-      } else if (surface === 'panel' && !releasing) {
-        // 面板打开期间若丢失控制权，重新认领，保证面板稳定持有
-        ensureOwnership();
       } else {
         safeApi('/api/player/state').then(function (state) {
-          if (!state) return;
+          if (!state || isOwner) return;
           if (state.owner === ownerName) {
             handleOwnerChanged(ownerName);
             return;
@@ -1153,7 +1167,8 @@
       window.addEventListener('beforeunload', releasePanel);
     }
 
-    claimCurrent().then(startTimers, startTimers);
+    var initial = surface === 'panel' && !queueMode ? mirrorCurrent() : claimCurrent();
+    initial.then(startTimers, startTimers);
 
     window.addEventListener('pagehide', function () {
       if (surface === 'panel' && !queueMode) releasing = true;
