@@ -239,6 +239,7 @@
           collapsed: !!collapsed,
           loading: true,
           playlists: [],
+          localPath: '',
           userEmpty: false,
           userHint: '',
         };
@@ -318,6 +319,7 @@
         return LB.api('/api/local/playlists')
           .then(function (data) {
             var root = String((data && data.root) || '');
+            group.localPath = root;
             var list = data && Array.isArray(data.playlists) ? data.playlists : [];
             var rows = [
               makePlaylist({
@@ -331,16 +333,11 @@
               if (!pl) return;
               var name = String(pl.name || pl.id || '本地歌单');
               var tracks = Array.isArray(pl.tracks) ? pl.tracks : [];
-              var first = tracks[0];
-              var isRootFiles = !(first && String(first.localPath || '').indexOf('/') >= 0);
-              var cleanRoot = root.replace(/[\\/]+$/, '');
-              var fullPath = isRootFiles ? root : (cleanRoot ? cleanRoot + '\\' + name : '');
               rows.push(makePlaylist({
                 listId: 'local:folder:' + String(pl.id || name),
                 title: name,
                 kind: 'local',
                 refId: String(pl.id || name),
-                path: fullPath,
                 prefetched: tracks,
                 emptyText: '歌单为空',
               }));
