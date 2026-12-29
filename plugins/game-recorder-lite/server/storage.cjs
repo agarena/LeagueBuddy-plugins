@@ -59,6 +59,26 @@ function createStorage(options = {}) {
     return listClips().find((c) => c.id === id) || null
   }
 
+  function sidecarPathFor(clip) {
+    if (!clip) return null
+    const name = clip.metaFileName
+      ? path.basename(String(clip.metaFileName))
+      : String(clip.fileName || clip.filePath || '').replace(/\.mp4$/i, '') + '.json'
+    if (!name || !/\.json$/i.test(name)) return null
+    return safeFileInside(clipsDir, path.join(clipsDir, name))
+  }
+
+  function deleteClipFiles(clip) {
+    const safePath = safeFileInside(clipsDir, clip.filePath)
+    if (safePath) {
+      try { fs.rmSync(safePath, { force: true }) } catch (_) {}
+    }
+    const sidecar = sidecarPathFor(clip)
+    if (sidecar) {
+      try { fs.rmSync(sidecar, { force: true }) } catch (_) {}
+    }
+  }
+
   function enforceQuota(index) {
     let total = 0
     const sized = index.clips.map((c) => {
@@ -73,7 +93,7 @@ function createStorage(options = {}) {
     const removeIds = new Set()
     for (const item of sortedAsc) {
       if (total <= maxBytes * QUOTA_TARGET_RATIO) break
-      try { fs.rmSync(item.clip.filePath, { force: true }) } catch (_) {}
+      deleteClipFiles(item.clip)
       removeIds.add(item.clip.id)
       total -= item.size
     }
@@ -89,16 +109,57 @@ function createStorage(options = {}) {
     return clipMeta
   }
 
+  function patchClip(id, patch) {
+    const index = readIndex()
+    const clip = index.clips.find((c) => c.id === id)
+    if (!clip) return null
+    Object.assign(clip, patch)
+    writeIndex(index)
+    return clip
+  }
+
+  // 拼接后原子替换索引：永久成片上架 + 其所有源分段（含各自 sidecar）下架删除
+  function replaceClips(addMeta, removeIds) {
+    const index = readIndex()
+    const rm = new Set(removeIds || [])
+    for (const c of index.clips) {
+      if (rm.has(c.id)) deleteClipFiles(c)
+    }
+    const remaining = index.clips.filter((c) => !rm.has(c.id) && c.id !== addMeta.id)
+    remaining.unshift(addMeta)
+    writeIndex({ clips: remaining })
+    const pruned = enforceQuota({ clips: listClips() })
+    if (pruned.clips.length !== remaining.length) writeIndex(pruned)
+    return addMeta
+  }
+
   function removeClip(id) {
     const index = readIndex()
     const clip = index.clips.find((c) => c.id === id)
     if (!clip) throw errorWithCode(`片段不存在：${id}`, 'CLIP_NOT_FOUND')
-    const safePath = safeFileInside(clipsDir, clip.filePath)
-    if (safePath) {
-      try { fs.rmSync(safePath, { force: true }) } catch (_) {}
-    }
+    deleteClipFiles(clip)
     writeIndex({ clips: index.clips.filter((c) => c.id !== id) })
     return { ok: true, id }
+  }
+
+  // 启动时清理索引之外的孤儿 MP4/JSON（例如上次拼接后删分段失败、或进程被强杀），保证磁盘与索引一致
+  function cleanOrphanFiles() {
+    const index = readIndex()
+    const keep = new Set()
+    for (const c of index.clips) {
+      const safe = safeFileInside(clipsDir, c.filePath)
+      if (safe) keep.add(path.basename(safe).toLowerCase())
+      const sidecar = sidecarPathFor(c)
+      if (sidecar) keep.add(path.basename(sidecar).toLowerCase())
+    }
+    let removed = 0
+    try {
+      for (const name of fs.readdirSync(clipsDir)) {
+        if (!/\.(mp4|json)$/i.test(name) || keep.has(name.toLowerCase())) continue
+        try { fs.rmSync(path.join(clipsDir, name), { force: true }); removed += 1 } catch (_) {}
+      }
+    } catch (_) {}
+    return removed
   }
 
   function loadChildren() {
@@ -131,6 +192,10 @@ function createStorage(options = {}) {
     listClips,
     getClip,
     addClip,
+    patchClip,
+    replaceClips,
+    sidecarPathFor,
+    cleanOrphanFiles,
     removeClip,
     loadChildren,
     saveChildren,

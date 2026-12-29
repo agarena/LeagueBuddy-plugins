@@ -98,6 +98,16 @@ function createClipper(options = {}) {
         filePath: finalPath,
         label: job.label || '片段',
         ruleIds: job.ruleIds || [],
+        gameId: job.gameId || '',
+        ruleId: (job.ruleIds || [])[0] || '',
+        eventId: (job.eventIds || [])[0] || '',
+        eventWallMs: job.ruleEntries && job.ruleEntries[0] && job.ruleEntries[0].eventWallMs
+          ? job.ruleEntries[0].eventWallMs
+          : Math.round((job.startWallMs + job.endWallMs) / 2),
+        eventTimeSec: Number(job.eventTimeSec) || 0,
+        gameTimeSec: job.meta && job.meta.gameTimeSec != null ? Number(job.meta.gameTimeSec) : 0,
+        preSeconds: Number(job.preSeconds) || 0,
+        postSeconds: Number(job.postSeconds) || 0,
         createdAt: Date.now(),
         windowStartWallMs: job.startWallMs,
         windowEndWallMs: job.endWallMs,

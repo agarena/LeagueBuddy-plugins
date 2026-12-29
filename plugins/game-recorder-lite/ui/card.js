@@ -4,7 +4,7 @@
   // 房间底部插件区小卡片（降噪暗色风格）：
   // 1) 自动录制总开关 + 当前状态；
   // 2) 独立规则按钮：配几个显示几个（最多 9 个，每个 ≤4 字），按钮区自动向下扩展 1~3 行，列表自适应让位滚动；
-  // 3) 剪辑记录：滚动显示最近 10 条，标题行右侧显示总占用空间 / 10 GB 上限；点文件名本地打开。
+  // 3) 剪辑记录：滚动显示最近 10 条，标题行右侧显示总占用空间 / 10 GB 上限；点文件名在文件管理器中定位。
 
   var MAX_CARD_CLIPS = 10
   var MAX_RULES = 9
@@ -279,7 +279,7 @@
     $('history-title').textContent = clips.length > MAX_CARD_CLIPS ? '剪辑记录（最近 10 条）' : '剪辑记录'
     $('history-title').title = clips.length > MAX_CARD_CLIPS
       ? ('共保存 ' + clips.length + ' 条成片，此处可滚动查看最近 10 条；全部记录见「录制」页')
-      : '点文件名可用本地默认播放器直接打开'
+      : '点文件名在文件管理器中定位该成片'
 
     var listEl = $('clip-list')
     var prevScroll = listEl.scrollTop
@@ -294,7 +294,7 @@
     var html = ''
     shown.forEach(function (c) {
       var dur = c.durationSec ? Math.round(Number(c.durationSec)) : 0
-      var tip = '点击用本地默认播放器打开：\n' + (c.fileName || '')
+      var tip = '点击在文件管理器中定位：\n' + (c.fileName || '')
       html += '<button type="button" class="clip-item' + (app.openingIds[c.id] ? ' is-opening' : '') + '" ' +
         'data-clip-id="' + esc(c.id) + '" title="' + esc(tip) + '">' +
         '<div class="clip-file-line">' + playSvg + '<span class="clip-file">' + esc(c.fileName || c.id) + '</span></div>' +
@@ -386,7 +386,7 @@
           toast(r.error || '打开失败', true)
           return
         }
-        toast('已交给系统默认播放器打开', false)
+        toast('已在文件管理器中定位', false)
       }).catch(function (err) {
         delete app.openingIds[id]
         item.classList.remove('is-opening')

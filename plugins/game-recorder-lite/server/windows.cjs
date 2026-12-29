@@ -41,6 +41,7 @@ function buildJobFromWindow(cmd, nowMs) {
     manual: cmd.manual === true,
     startWallMs,
     endWallMs,
+    eventTimeSec: Number(cmd.eventTimeSec) || 0,
     eventIds: [entry.eventId],
     ruleIds: [entry.ruleId],
     labels: [entry.label],

@@ -13,6 +13,7 @@ const { createStorage } = require('./storage.cjs')
 const { createRingManager } = require('./ring.cjs')
 const { createRecorder } = require('./recorder.cjs')
 const { createClipper } = require('./clipper.cjs')
+const { createCompiler } = require('./compile.cjs')
 const { createRuleEngine } = require('./rules.cjs')
 const { fetchLiveGameData, extractSnapshot, LIVE_PORT } = require('./live.cjs')
 const { buildJobFromWindow, evaluateClipJob } = require('./windows.cjs')
@@ -125,6 +126,18 @@ function createService(options = {}) {
     ? options.clipperFactory(clipperOptions)
     : createClipper(clipperOptions)
 
+  const compiler = createCompiler({
+    cacheTmpDir,
+    getFfmpegPath: clipperOptions.getFfmpegPath,
+    storage,
+    env: clipperOptions.env,
+    log,
+    onCompiled: (combinedClip) => {
+      emitUi('clip-saved', combinedClip)
+      emitStateNow()
+    }
+  })
+
   function handleJobSettled(job, outcome) {
     releaseJobPaths(job)
     activeJobsMap.delete(job.id)
@@ -135,6 +148,8 @@ function createService(options = {}) {
       recentDoneJobs.unshift(Object.assign({}, job, { finishedAt: nowFn() }))
       log('info', `成片已保存（${job.label}）：${(outcome.clip && outcome.clip.fileName) || job.id}${job.partial ? '（部分覆盖）' : ''}`)
       emitUi('clip-saved', outcome.clip)
+      // 同一局同规则的所有命中片段聚合拼接；不同规则/不同对局互不干扰
+      if (outcome.clip) compiler.enqueuePart(outcome.clip)
     } else if (outcome && outcome.cancelled) {
       job.status = 'cancelled'
       // 取消的任务不进最近记录，保持界面干净
@@ -424,7 +439,12 @@ function createService(options = {}) {
         size: c.size,
         segmentCount: c.segmentCount,
         partial: !!c.partial,
-        manual: !!c.manual
+        manual: !!c.manual,
+        metaFileName: c.metaFileName || '',
+        gameId: c.gameId || '',
+        ruleId: c.ruleId || '',
+        isCompilation: !!c.isCompilation,
+        partCount: c.partCount || 0
       }
     })
 
@@ -515,25 +535,60 @@ function createService(options = {}) {
     return storage.removeClip(String(id || ''))
   }
 
+  // explorer.exe 在 %SystemRoot%\explorer.exe（不在 System32 下；部分系统 System32 下并无此文件），
+  // 依次尝试 SystemRoot 根、System32、PATH，找到第一个存在的路径；全部不存在才报错。
+  function resolveExplorerPath() {
+    const root = process.env.SystemRoot || 'C:\\Windows'
+    const candidates = [
+      path.join(root, 'explorer.exe'),
+      path.join(root, 'System32', 'explorer.exe'),
+      'explorer.exe'
+    ]
+    for (const c of candidates) {
+      if (c === 'explorer.exe' || fs.existsSync(c)) return c
+    }
+    return candidates[0]
+  }
+
+  // 在文件管理器中定位成片（explorer /select,"<path>"）。监听子进程 error，避免 ENOENT 变成
+  // 未捕获异常并误报「已定位」；只有 spawn 真正成功才回 ok:true。
   function openClipFolder(id) {
-    const explorer = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'explorer.exe')
+    const explorer = resolveExplorerPath()
     let target = clipsDir
     if (id) {
       const clip = storage.getClip(String(id))
       if (clip && safeFileInside(clipsDir, clip.filePath)) target = clip.filePath
     }
-    try {
-      const args = target === clipsDir ? [target] : [`/select,${target}`]
-      const child = spawnImpl(explorer, args, { detached: true, stdio: 'ignore', windowsHide: false })
+    const args = target === clipsDir ? [target] : [`/select,"${target}"`]
+    return new Promise((resolve, reject) => {
+      let child
+      try {
+        child = spawnImpl(explorer, args, { detached: true, stdio: 'ignore', windowsHide: false })
+      } catch (err) {
+        reject(errorWithCode(`打开文件夹失败：${err.message}`, 'OPEN_FOLDER_FAILED'))
+        return
+      }
+      let settled = false
+      const finish = (fn) => { if (settled) return; settled = true; fn() }
+      if (typeof child.on === 'function') {
+        child.on('error', (err) => {
+          finish(() => reject(errorWithCode(`打开文件夹失败：${err.message}`, 'OPEN_FOLDER_FAILED')))
+        })
+        child.on('spawn', () => {
+          finish(() => resolve({ ok: true }))
+        })
+      } else {
+        // mock spawn（单测）没有 emit 'spawn'，同步视为成功
+        finish(() => resolve({ ok: true }))
+      }
       if (child.unref) child.unref()
-    } catch (err) {
-      throw errorWithCode(`打开文件夹失败：${err.message}`, 'OPEN_FOLDER_FAILED')
-    }
-    return { ok: true }
+    })
   }
 
-  // 用系统默认播放器在本地直接打开指定成片：只接受已登记且位于 data/clips 内的 .mp4，
-  // 文件路径通过环境变量 LB_CLIP_OPEN_TARGET 传给 PowerShell Start-Process -LiteralPath，避免任何命令行转义/注入问题。
+  // 用系统默认关联程序打开指定成片（备用能力；卡片点文件名走 openClipFolder 在文件管理器中定位）：
+  // 只接受已登记且位于 data/clips 内的 .mp4，文件路径通过环境变量 LB_CLIP_OPEN_TARGET 传给
+  // PowerShell Invoke-Item -LiteralPath，避免任何命令行转义/注入问题。
+  // 注意：Start-Process 没有 -LiteralPath 参数（只有 -FilePath），用错会报 NamedParameterNotFoundException。
   function openClipFile(id) {
     const clipId = String(id || '').trim()
     const clip = clipId ? storage.getClip(clipId) : null
@@ -543,7 +598,7 @@ function createService(options = {}) {
       return Promise.reject(errorWithCode('成片文件不存在或不在允许的目录内', 'CLIP_FILE_INVALID'))
     }
     const psExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
-    const script = 'Start-Process -LiteralPath $env:LB_CLIP_OPEN_TARGET -ErrorAction Stop'
+    const script = 'Invoke-Item -LiteralPath $env:LB_CLIP_OPEN_TARGET -ErrorAction Stop'
     return new Promise((resolve, reject) => {
       let child
       try {
@@ -585,7 +640,7 @@ function createService(options = {}) {
             resolve({ ok: true, id: clip.id, fileName: clip.fileName })
           } else {
             const detail = stderr.trim().split(/\r?\n/).filter(Boolean).pop() || `退出码 ${code}`
-            reject(errorWithCode(`本地播放器打开失败（请确认已安装视频播放器或设置默认 MP4 打开方式）：${detail}`, 'OPEN_CLIP_FAILED'))
+            reject(errorWithCode(`本地打开失败（请确认已设置 MP4 默认打开方式）：${detail}`, 'OPEN_CLIP_FAILED'))
           }
         })
       })
@@ -868,8 +923,11 @@ function createService(options = {}) {
 
   function start() {
     ring.cleanStartupJunk()
+    storage.cleanOrphanFiles()
     storage.saveChildren([])
     recorder.startTimers()
+    compiler.recoverFromIndex()
+    compiler.recoverLegacyFromIndex()
 
     if (autoStartRuntime) {
       timers.push(setInterval(() => tick(), 400))
@@ -896,6 +954,7 @@ function createService(options = {}) {
     disposed = true
     for (const t of timers) clearInterval(t)
     timers = []
+    compiler.disposeSync()
     clipper.disposeSync()
     recorder.disposeSync()
     try {
@@ -937,6 +996,7 @@ function createService(options = {}) {
     server,
     token,
     storage,
+    compiler,
     start,
     getState,
     updateSettings,

@@ -170,10 +170,11 @@ process.on('message', async (msg) => {
         result = readyService.deleteClip(params.id)
         break
       case 'clips.openFolder':
-        result = readyService.openClipFolder(params.id)
+        result = await readyService.openClipFolder(params.id)
         break
       case 'clips.open':
-        result = await readyService.openClipFile(params.id)
+        // 卡片点文件名：在文件管理器中定位该成片（explorer /select），不调用播放器
+        result = await readyService.openClipFolder(params.id)
         break
       case 'recorder.start':
         result = readyService.startRecording()
