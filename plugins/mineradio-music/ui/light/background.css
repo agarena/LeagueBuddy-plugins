@@ -34,6 +34,21 @@ html, body {
   display: block;
   z-index: 0;
 }
+#bg.is-hidden { display: none; }
+
+/* 本地 MV 背景：铺满窗口，位于 Canvas 之上、大字歌词之下 */
+#bgMv {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: none;
+  z-index: 0;
+  pointer-events: none;
+  background: #000;
+}
+#bgMv.is-active { display: block; }
 
 .vignette {
   position: fixed;

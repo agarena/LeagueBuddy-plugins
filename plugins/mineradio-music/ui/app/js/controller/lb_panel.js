@@ -1,0 +1,1203 @@
+/* eslint-disable no-param-reassign */
+/* global angular LB MediaService netease qq qishui */
+/* 完整面板（panel surface）控制器：歌单区 + 底部播放条 + 登录浮层 + 背景设置。
+ * widget 入口只渲染底部横条，本控制器在 widget 下直接跳过（不请求、不建 DOM）。
+ */
+(function () {
+  'use strict';
+
+  var BG_STORAGE_KEY = 'lb-light-bg:settings';
+  var LAST_LIST_KEY = 'lb-panel-last-list';
+  var BG_DEFAULTS = {
+    presetId: 'aurora-particles',
+    intensity: 1,
+    particleCount: 46,
+    lyricsEnabled: true,
+    lyricsOpacity: 0.42,
+    lyricsScale: 1,
+    lyricsOffsetY: 58,
+    showTranslation: true,
+  };
+  var DEFAULT_PRESETS = [
+    {
+      id: 'aurora-particles',
+      name: '极光粒子',
+      description: '极光光团、节拍光环、环形频谱与漂浮粒子',
+    },
+  ];
+
+  function hasLB() {
+    return typeof LB !== 'undefined' && LB && typeof LB.api === 'function';
+  }
+
+  function isPanelSurface() {
+    if (typeof LB !== 'undefined' && LB && LB.surface) return LB.surface === 'panel';
+    return (document.documentElement.getAttribute('data-lb-surface') || '') === 'panel';
+  }
+
+  function clampNumber(value, min, max, fallback) {
+    var n = Number(value);
+    if (!isFinite(n)) return fallback;
+    if (n < min) return min;
+    if (n > max) return max;
+    return n;
+  }
+
+  // 与 ui/light/bridge.js 的 normalizeSettings 同一格式；保留其它未知字段
+  function normalizeBgSettings(raw) {
+    var out = {};
+    Object.keys(BG_DEFAULTS).forEach(function (k) { out[k] = BG_DEFAULTS[k]; });
+    if (raw && typeof raw === 'object') {
+      Object.keys(raw).forEach(function (k) { out[k] = raw[k]; });
+    }
+    if (typeof out.presetId !== 'string' || !out.presetId) out.presetId = BG_DEFAULTS.presetId;
+    out.intensity = clampNumber(out.intensity, 0.4, 1.6, BG_DEFAULTS.intensity);
+    out.particleCount = Math.round(clampNumber(out.particleCount, 0, 120, BG_DEFAULTS.particleCount));
+    if (typeof out.lyricsEnabled !== 'boolean') out.lyricsEnabled = BG_DEFAULTS.lyricsEnabled;
+    out.lyricsOpacity = clampNumber(out.lyricsOpacity, 0.15, 0.9, BG_DEFAULTS.lyricsOpacity);
+    out.lyricsScale = clampNumber(out.lyricsScale, 0.75, 1.35, BG_DEFAULTS.lyricsScale);
+    out.lyricsOffsetY = clampNumber(out.lyricsOffsetY, 40, 75, BG_DEFAULTS.lyricsOffsetY);
+    if (typeof out.showTranslation !== 'boolean') out.showTranslation = BG_DEFAULTS.showTranslation;
+    return out;
+  }
+
+  function makePlaylist(opts) {
+    opts = opts || {};
+    return {
+      listId: opts.listId || '',
+      title: opts.title || '',
+      recommended: !!opts.recommended,
+      kind: opts.kind || '',
+      refId: opts.refId != null ? String(opts.refId) : '',
+      path: opts.path || '',
+      prefetched: opts.prefetched || null,
+      emptyText: opts.emptyText || '暂无歌曲',
+      open: false,
+      loaded: false,
+      loading: false,
+      tracks: [],
+    };
+  }
+
+  function flattenUnique(lists) {
+    var out = [];
+    var seen = {};
+    (lists || []).forEach(function (list) {
+      (list || []).forEach(function (track) {
+        if (!track || !track.id) return;
+        var key = String(track.id);
+        if (seen[key]) return;
+        seen[key] = true;
+        out.push(track);
+      });
+    });
+    return out;
+  }
+
+  function getDownloadPayload(track) {
+    if (!track || typeof track !== 'object') return null;
+    var rawTrackId = String(track.id || '');
+    var provider = '';
+    var songId = '';
+    if (rawTrackId.indexOf('netrack_') === 0) {
+      provider = 'netease';
+      songId = rawTrackId.slice(8);
+    } else if (rawTrackId.indexOf('qqtrack_') === 0) {
+      provider = 'qq';
+      songId = rawTrackId.slice(8);
+    } else if (rawTrackId.indexOf('qstrack_') === 0) {
+      provider = 'qishui';
+      songId = rawTrackId.slice(8);
+    } else {
+      return null;
+    }
+    if (!songId) return null;
+    var payload = {
+      provider: provider,
+      id: songId,
+      title: String(track.title || track.name || ''),
+      artist: String(track.artist || ''),
+    };
+    if (provider === 'qq') {
+      payload.mid = String(track.mid || songId);
+      payload.mediaMid = String(track.mediaMid || '');
+    }
+    return payload;
+  }
+
+  angular.module('listenone').controller('LbPanelController', [
+    '$scope',
+    function LbPanelController($scope) {
+      var vm = this;
+      var initialized = false;
+      var destroyed = false;
+      var nowTimer = 0;
+      var authTimer = 0;
+      var fastAuthTimer = 0;
+      var fastAuthUntil = 0;
+      var fastAuthProvider = '';
+      var qishuiTimer = 0;
+      var qishuiToken = '';
+      var offBackendEvent = null;
+      var toastTimer = 0;
+      var lastNowKey = '';
+      var authInFlight = false;
+      var authInitialized = false;
+      var bgLoaded = false;
+
+      vm.isPanel = false;
+      vm.view = 'playlist';
+      vm.groups = [];
+      vm.loginOpen = false;
+      vm.downloadBusy = false;
+      vm.bgSettings = normalizeBgSettings(null);
+      vm.presets = DEFAULT_PRESETS.slice();
+      vm.toast = { show: false, text: '', kind: '' };
+      vm.now = {
+        title: '',
+        artist: '',
+        cover: '',
+        id: '',
+        playing: false,
+        listId: '',
+        listTitle: '',
+        downloadable: false,
+      };
+      vm.loginProviders = [
+        { key: 'netease', name: '网易云音乐', icon: '网', iconClass: 'lb-p-netease' },
+        { key: 'qq', name: 'QQ音乐', icon: 'Q', iconClass: 'lb-p-qq' },
+        { key: 'qishui', name: '汽水音乐', icon: '汽', iconClass: 'lb-p-qishui' },
+      ];
+      vm.auth = {
+        netease: { loggedIn: false, busy: false },
+        qq: { loggedIn: false, busy: false },
+        qishui: { loggedIn: false, busy: false },
+      };
+
+      function findGroup(key) {
+        for (var i = 0; i < vm.groups.length; i += 1) {
+          if (vm.groups[i].key === key) return vm.groups[i];
+        }
+        return null;
+      }
+
+      // 在线平台只显示已登录的；本地始终显示
+      vm.isGroupVisible = function (group) {
+        if (!group) return false;
+        if (group.key === 'local') return true;
+        return !!(vm.auth[group.key] && vm.auth[group.key].loggedIn);
+      };
+
+      vm.showLoginBackdrop = function () {
+        return !(
+          vm.auth.netease.loggedIn ||
+          vm.auth.qq.loggedIn ||
+          vm.auth.qishui.loggedIn
+        );
+      };
+
+      vm.openLoginFromBackdrop = function ($event) {
+        if ($event && typeof $event.stopPropagation === 'function') {
+          $event.stopPropagation();
+        }
+        vm.loginOpen = true;
+        refreshAuthStatus();
+      };
+
+      // -----------------------------------------------------------------------
+      // 提示
+      // -----------------------------------------------------------------------
+      function showToast(text, kind, duration) {
+        if (destroyed) return;
+        $scope.$evalAsync(function () {
+          vm.toast = { show: true, text: String(text || ''), kind: kind || 'info' };
+        });
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toastTimer = 0;
+          if (destroyed) return;
+          $scope.$evalAsync(function () {
+            vm.toast = { show: false, text: '', kind: '' };
+          });
+        }, duration || 2600);
+      }
+
+      // -----------------------------------------------------------------------
+      // 歌单分组 / 数据加载
+      // -----------------------------------------------------------------------
+      function createGroup(key, name, icon, iconClass, collapsed) {
+        var group = {
+          key: key,
+          name: name,
+          icon: icon,
+          iconClass: iconClass,
+          collapsed: !!collapsed,
+          loading: true,
+          playlists: [],
+          userEmpty: false,
+          userHint: '',
+        };
+        if (key === 'netease') {
+          group.playlists.push(makePlaylist({
+            listId: 'netease:daily',
+            title: '每日推荐',
+            recommended: true,
+            kind: 'ne-daily',
+            emptyText: '未登录或暂无每日推荐',
+          }));
+          group.playlists.push(makePlaylist({
+            listId: 'netease:recommend',
+            title: '推荐歌单',
+            recommended: true,
+            kind: 'ne-recommend',
+            emptyText: '暂无推荐歌曲',
+          }));
+        } else if (key === 'qq') {
+          group.playlists.push(makePlaylist({
+            listId: 'qq:daily',
+            title: '每日推荐',
+            recommended: true,
+            kind: 'qq-daily',
+            emptyText: '暂无每日推荐',
+          }));
+          group.playlists.push(makePlaylist({
+            listId: 'qq:recommend',
+            title: '推荐歌单',
+            recommended: true,
+            kind: 'qq-recommend',
+            emptyText: '暂无推荐歌曲',
+          }));
+        } else if (key === 'qishui') {
+          group.playlists.push(makePlaylist({
+            listId: 'qishui:daily',
+            title: '每日推荐',
+            recommended: true,
+            kind: 'qs-daily',
+            emptyText: '未登录或暂无每日推荐',
+          }));
+          group.playlists.push(makePlaylist({
+            listId: 'qishui:recommend',
+            title: '推荐歌单',
+            recommended: true,
+            kind: 'qs-recommend',
+            emptyText: '暂无推荐歌曲',
+          }));
+        }
+        return group;
+      }
+
+      function setUserPlaylists(group, rows) {
+        var prevByList = {};
+        (group.playlists || []).forEach(function (pl) {
+          if (pl && !pl.recommended) prevByList[pl.listId] = pl;
+        });
+        var merged = (rows || []).map(function (row) {
+          var old = prevByList[row.listId];
+          if (old) {
+            old.title = row.title;
+            old.path = row.path;
+            old.prefetched = row.prefetched;
+            return old;
+          }
+          return row;
+        });
+        var recRows = (group.playlists || []).filter(function (pl) {
+          return pl && pl.recommended;
+        });
+        group.playlists = recRows.concat(merged);
+        group.loading = false;
+      }
+
+      function loadLocalPlaylists(group) {
+        if (!hasLB()) return Promise.resolve();
+        return LB.api('/api/local/playlists')
+          .then(function (data) {
+            var root = String((data && data.root) || '');
+            var list = data && Array.isArray(data.playlists) ? data.playlists : [];
+            var rows = [
+              makePlaylist({
+                listId: 'local:cache',
+                title: '缓存音乐',
+                kind: 'cache',
+                emptyText: '暂无缓存音乐',
+              }),
+            ];
+            list.forEach(function (pl) {
+              if (!pl) return;
+              var name = String(pl.name || pl.id || '本地歌单');
+              var tracks = Array.isArray(pl.tracks) ? pl.tracks : [];
+              var first = tracks[0];
+              var isRootFiles = !(first && String(first.localPath || '').indexOf('/') >= 0);
+              var cleanRoot = root.replace(/[\\/]+$/, '');
+              var fullPath = isRootFiles ? root : (cleanRoot ? cleanRoot + '\\' + name : '');
+              rows.push(makePlaylist({
+                listId: 'local:folder:' + String(pl.id || name),
+                title: name,
+                kind: 'local',
+                refId: String(pl.id || name),
+                path: fullPath,
+                prefetched: tracks,
+                emptyText: '歌单为空',
+              }));
+            });
+            return rows;
+          })
+          .catch(function () {
+            return [
+              makePlaylist({
+                listId: 'local:cache',
+                title: '缓存音乐',
+                kind: 'cache',
+                emptyText: '暂无缓存音乐',
+              }),
+            ];
+          })
+          .then(function (rows) {
+            if (destroyed) return;
+            $scope.$evalAsync(function () {
+              setUserPlaylists(group, rows);
+              group.userEmpty = rows.length <= 1;
+              group.userHint = rows.length <= 1 ? '暂无本地文件夹歌单' : '';
+            });
+          });
+      }
+
+      function loadUserPlaylists(group) {
+        if (!group) return Promise.resolve();
+        if (group.key === 'local') return loadLocalPlaylists(group);
+        if (!hasLB()) return Promise.resolve();
+        var req = null;
+        if (group.key === 'netease') {
+          req = LB.api('/api/user/playlists').then(function (data) {
+            var raw = data && Array.isArray(data.playlists) ? data.playlists : [];
+            var rows = raw
+              .filter(function (p) { return p && p.id; })
+              .map(function (p) {
+                return makePlaylist({
+                  listId: 'netease:pl:' + String(p.id),
+                  title: p.name || p.title || '未命名歌单',
+                  kind: 'ne-playlist',
+                  refId: String(p.id),
+                });
+              });
+            return { rows: rows, loggedIn: !!(data && data.loggedIn) };
+          });
+        } else if (group.key === 'qq') {
+          req = LB.api('/api/qq/user/playlists').then(function (data) {
+            var raw = data && Array.isArray(data.playlists) ? data.playlists : [];
+            var rows = raw
+              .filter(function (p) { return p && p.id; })
+              .map(function (p) {
+                return makePlaylist({
+                  listId: 'qq:pl:' + String(p.id),
+                  title: p.name || p.title || '未命名歌单',
+                  kind: 'qq-playlist',
+                  refId: String(p.id),
+                });
+              });
+            return { rows: rows, loggedIn: !!(data && data.loggedIn) };
+          });
+        } else {
+          req = LB.api('/api/qishui/user/playlists').then(function (data) {
+            var raw = data && Array.isArray(data.playlists) ? data.playlists : [];
+            var rows = raw
+              .filter(function (p) { return p && p.id && String(p.id) !== 'qishui-feed'; })
+              .map(function (p) {
+                return makePlaylist({
+                  listId: 'qishui:pl:' + String(p.id),
+                  title: p.name || p.title || '未命名歌单',
+                  kind: 'qs-playlist',
+                  refId: String(p.id),
+                });
+              });
+            return { rows: rows, loggedIn: !!(data && data.loggedIn) };
+          });
+        }
+        return req
+          .catch(function () { return { rows: [], loggedIn: false }; })
+          .then(function (res) {
+            if (destroyed) return;
+            $scope.$evalAsync(function () {
+              setUserPlaylists(group, res.rows || []);
+              group.userEmpty = !(res.rows && res.rows.length);
+              group.userHint = res.loggedIn ? '暂无歌单' : '未登录或暂无歌单';
+            });
+          });
+      }
+
+      function providerPlaylist(listId) {
+        return new Promise(function (resolve) {
+          try {
+            MediaService.getPlaylist(listId).success(function (data) {
+              var tracks = data && Array.isArray(data.tracks) ? data.tracks : [];
+              resolve(tracks.filter(function (t) { return t && t.id && (t.title || t.name); }));
+            });
+          } catch (_) {
+            resolve([]);
+          }
+        });
+      }
+
+      function loadNeteaseDaily() {
+        return LB.api('/api/discover/home')
+          .then(function (data) {
+            var raw = data && Array.isArray(data.dailySongs) ? data.dailySongs : [];
+            return raw
+              .map(function (s) { return netease._mapSong(s); })
+              .filter(function (s) { return s && s.id && s.title; });
+          })
+          .catch(function () { return []; });
+      }
+
+      function loadNeteaseRecommend() {
+        return new Promise(function (resolve) {
+          try {
+            netease.show_playlist('').success(function (res) {
+              var list = res && Array.isArray(res.result) ? res.result : [];
+              resolve(
+                list.slice(0, 3).map(function (x) {
+                  return { id: String(x.id || '').replace(/^neplaylist_/, '') };
+                }).filter(function (x) { return x.id; })
+              );
+            });
+          } catch (_) {
+            resolve([]);
+          }
+        }).then(function (playlists) {
+          if (!playlists.length) return [];
+          return Promise.all(
+            playlists.map(function (p) {
+              return LB.api('/api/playlist/tracks?id=' + encodeURIComponent(p.id) + '&limit=30&offset=0')
+                .then(function (d) {
+                  var tracks = d && Array.isArray(d.tracks) ? d.tracks : [];
+                  return tracks
+                    .map(function (s) { return netease._mapSong(s); })
+                    .filter(function (s) { return s && s.title; });
+                })
+                .catch(function () { return []; });
+            })
+          ).then(flattenUnique);
+        }).catch(function () { return []; });
+      }
+
+      function loadQQDaily() {
+        return LB.api('/api/qq/search?keywords=' + encodeURIComponent('热门歌曲') + '&limit=30&offset=0')
+          .then(function (data) {
+            var songs = data && Array.isArray(data.songs) ? data.songs : [];
+            return songs
+              .map(function (s) { return qq._mapSong(s); })
+              .filter(function (s) { return s && s.title && s.mid; });
+          })
+          .catch(function () { return []; });
+      }
+
+      function loadQQRecommend() {
+        return new Promise(function (resolve) {
+          try {
+            qq.show_playlist('').success(function (res) {
+              var list = res && Array.isArray(res.result) ? res.result : [];
+              resolve(list.slice(0, 3).map(function (x) { return x && x.id; }).filter(Boolean));
+            });
+          } catch (_) {
+            resolve([]);
+          }
+        }).then(function (ids) {
+          if (!ids.length) return [];
+          return Promise.all(ids.map(function (id) { return providerPlaylist(id); })).then(flattenUnique);
+        }).catch(function () { return []; });
+      }
+
+      function loadQishuiDaily() {
+        return LB.api('/api/qishui/feed?limit=12')
+          .then(function (data) {
+            var songs = data && Array.isArray(data.songs) ? data.songs : [];
+            return songs
+              .map(function (s) { return qishui._mapSong(s); })
+              .filter(function (s) { return s && s.title && s.id !== 'qstrack_'; });
+          })
+          .catch(function () { return []; });
+      }
+
+      function loadQishuiRecommend() {
+        return new Promise(function (resolve) {
+          try {
+            qishui.show_playlist('').success(function (res) {
+              var list = res && Array.isArray(res.result) ? res.result : [];
+              resolve(
+                list.slice(0, 3).map(function (x) {
+                  return String(x && x.id || '').replace(/^qsplaylist_/, '');
+                }).filter(Boolean)
+              );
+            });
+          } catch (_) {
+            resolve([]);
+          }
+        }).then(function (ids) {
+          if (!ids.length) return [];
+          return Promise.all(
+            ids.map(function (id) {
+              return LB.api('/api/qishui/playlist/tracks?id=' + encodeURIComponent(id) + '&limit=30&offset=0')
+                .then(function (d) {
+                  var tracks = d && Array.isArray(d.tracks) ? d.tracks : [];
+                  return tracks
+                    .map(function (s) { return qishui._mapSong(s); })
+                    .filter(function (s) { return s && s.title && s.id !== 'qstrack_'; });
+                })
+                .catch(function () { return []; });
+            })
+          ).then(flattenUnique);
+        }).catch(function () { return []; });
+      }
+
+      function loadQQLiked() {
+        var all = [];
+        function page(offset, count) {
+          return LB.api('/api/qq/playlist/tracks?id=liked&limit=500&offset=' + offset)
+            .then(function (data) {
+              var tracks = data && Array.isArray(data.tracks) ? data.tracks : [];
+              var mapped = tracks
+                .map(function (s) { return qq._mapSong(s); })
+                .filter(function (s) { return s && s.title && s.mid; });
+              mapped.forEach(function (t) { all.push(t); });
+              if (data && data.hasMore && mapped.length && count < 4) {
+                return page(offset + mapped.length, count + 1);
+              }
+              return all;
+            })
+            .catch(function () { return all; });
+        }
+        return page(0, 0);
+      }
+
+      function loadQQPlaylist(refId) {
+        if (String(refId) === 'liked') return loadQQLiked();
+        return providerPlaylist('qqplaylist_' + refId);
+      }
+
+      function loadCacheTracks() {
+        return LB.api('/api/cache/audio')
+          .then(function (data) {
+            var items = data && Array.isArray(data.items) ? data.items : [];
+            return items
+              .map(function (item) { return MediaService._mapCacheTrack(item); })
+              .filter(Boolean);
+          })
+          .catch(function () { return []; });
+      }
+
+      function loadLocalTracks(pl) {
+        if (pl && Array.isArray(pl.prefetched) && pl.prefetched.length) {
+          return Promise.resolve(
+            pl.prefetched
+              .map(function (t) { return MediaService._mapLocalTrack(t); })
+              .filter(Boolean)
+          );
+        }
+        return new Promise(function (resolve) {
+          try {
+            MediaService.getLocalPlaylist('lmlocal_' + encodeURIComponent(pl.refId || '')).success(function (data) {
+              resolve((data && Array.isArray(data.tracks) ? data.tracks : []).filter(Boolean));
+            });
+          } catch (_) {
+            resolve([]);
+          }
+        });
+      }
+
+      function loadTracksFor(pl) {
+        if (!pl) return Promise.resolve([]);
+        if (!hasLB()) return Promise.resolve([]);
+        switch (pl.kind) {
+          case 'ne-daily': return loadNeteaseDaily();
+          case 'ne-recommend': return loadNeteaseRecommend();
+          case 'ne-playlist': return providerPlaylist('neplaylist_' + pl.refId);
+          case 'qq-daily': return loadQQDaily();
+          case 'qq-recommend': return loadQQRecommend();
+          case 'qq-playlist': return loadQQPlaylist(pl.refId);
+          case 'qs-daily': return loadQishuiDaily();
+          case 'qs-recommend': return loadQishuiRecommend();
+          case 'qs-playlist': return providerPlaylist('qsplaylist_' + pl.refId);
+          case 'cache': return loadCacheTracks();
+          case 'local': return loadLocalTracks(pl);
+          default: return Promise.resolve([]);
+        }
+      }
+
+      function loadPlaylistTracks(pl) {
+        if (!pl || pl.loading) return;
+        pl.loading = true;
+        Promise.resolve()
+          .then(function () { return loadTracksFor(pl); })
+          .catch(function () { return []; })
+          .then(function (tracks) {
+            if (destroyed) return;
+            $scope.$evalAsync(function () {
+              pl.tracks = Array.isArray(tracks) ? tracks : [];
+              pl.loaded = true;
+              pl.loading = false;
+            });
+          });
+      }
+
+      // -----------------------------------------------------------------------
+      // 当前播放状态
+      // -----------------------------------------------------------------------
+      function saveLastList(listId, listTitle, tracks) {
+        try {
+          var ids = [];
+          for (var i = 0; i < tracks.length && i < 800; i += 1) {
+            ids.push(String(tracks[i] && tracks[i].id || ''));
+          }
+          localStorage.setObject(LAST_LIST_KEY, {
+            id: String(listId || ''),
+            title: String(listTitle || ''),
+            ids: ids,
+          });
+        } catch (_) {}
+      }
+
+      function lookupTrackList(trackId) {
+        if (!trackId) return null;
+        try {
+          var saved = localStorage.getObject(LAST_LIST_KEY);
+          if (
+            saved &&
+            saved.id &&
+            Array.isArray(saved.ids) &&
+            saved.ids.indexOf(String(trackId)) >= 0
+          ) {
+            return { id: String(saved.id), title: String(saved.title || '') };
+          }
+        } catch (_) {}
+        return null;
+      }
+
+      function resolveListInfo(track) {
+        if (!track) return null;
+        if (track.lb_list_id) {
+          return { id: String(track.lb_list_id), title: String(track.lb_list_title || '') };
+        }
+        var byLast = lookupTrackList(track.id);
+        if (byLast) return byLast;
+        if (Array.isArray(vm.groups)) {
+          for (var gi = 0; gi < vm.groups.length; gi += 1) {
+            var pls = vm.groups[gi].playlists || [];
+            for (var pi = 0; pi < pls.length; pi += 1) {
+              var pl = pls[pi];
+              if (pl && pl.loaded && Array.isArray(pl.tracks)) {
+                for (var ti = 0; ti < pl.tracks.length; ti += 1) {
+                  if (pl.tracks[ti] && pl.tracks[ti].id === track.id) {
+                    return { id: pl.listId, title: pl.title };
+                  }
+                }
+              }
+            }
+          }
+        }
+        return null;
+      }
+
+      function getCurrentTrack() {
+        var tp = window.threadPlayer;
+        if (!tp) return null;
+        var list = Array.isArray(tp.playlist) ? tp.playlist : [];
+        var idx = Number(tp.index);
+        if (!isFinite(idx) || idx < 0 || idx >= list.length) return null;
+        return list[idx] || null;
+      }
+
+      function readNow() {
+        var tp = window.threadPlayer;
+        if (!tp) return null;
+        var list = Array.isArray(tp.playlist) ? tp.playlist : [];
+        var idx = Number(tp.index);
+        if (!isFinite(idx) || idx < 0 || idx >= list.length) idx = list.length ? 0 : -1;
+        var cur = idx >= 0 ? list[idx] : null;
+        if (!cur) {
+          return { title: '', artist: '', cover: '', id: '', playing: false, listId: '', listTitle: '', track: null };
+        }
+        var cover = cur.img_url || '';
+        if (!cover && cur.lbCover && typeof LB !== 'undefined' && LB && typeof LB.coverUrl === 'function') {
+          cover = LB.coverUrl(cur.lbCover);
+        }
+        var listInfo = resolveListInfo(cur);
+        return {
+          title: cur.title || cur.name || '',
+          artist: cur.artist || '',
+          cover: cover,
+          id: cur.id || '',
+          playing: !!tp.playing,
+          listId: listInfo ? listInfo.id : '',
+          listTitle: listInfo ? listInfo.title : '',
+          track: cur,
+        };
+      }
+
+      function pollNow() {
+        if (destroyed) return;
+        var n = readNow();
+        if (!n) return;
+        var key = [
+          n.title, n.artist, n.cover, n.id, n.playing ? '1' : '0', n.listId, n.listTitle,
+        ].join('|');
+        if (key === lastNowKey) return;
+        lastNowKey = key;
+        $scope.$evalAsync(function () {
+          vm.now = {
+            title: n.title,
+            artist: n.artist,
+            cover: n.cover,
+            id: n.id,
+            playing: n.playing,
+            listId: n.listId,
+            listTitle: n.listTitle,
+            downloadable: !!getDownloadPayload(n.track),
+          };
+        });
+      }
+
+      vm.isPlayingList = function (pl) {
+        return !!(vm.now && vm.now.listId && pl && pl.listId === vm.now.listId);
+      };
+
+      vm.isCurrentSong = function (pl, song) {
+        if (!vm.now || !vm.now.id || !song) return false;
+        if (song.id !== vm.now.id) return false;
+        if (vm.now.listId) return !!(pl && pl.listId === vm.now.listId);
+        return true;
+      };
+
+      vm.toggleGroup = function (group) {
+        if (!group) return;
+        group.collapsed = !group.collapsed;
+      };
+
+      vm.togglePlaylist = function (pl) {
+        if (!pl) return;
+        pl.open = !pl.open;
+        if (pl.open && !pl.loaded && !pl.loading) loadPlaylistTracks(pl);
+      };
+
+      vm.playSong = function (pl, song, index) {
+        if (!pl || !song) return;
+        var tracks = Array.isArray(pl.tracks) ? pl.tracks : [];
+        if (!tracks.length) return;
+        var targetIndex = Number(index);
+        if (
+          !isFinite(targetIndex) ||
+          targetIndex < 0 ||
+          targetIndex >= tracks.length ||
+          tracks[targetIndex] !== song
+        ) {
+          targetIndex = tracks.findIndex(function (t) { return t && t.id === song.id; });
+        }
+        if (targetIndex < 0) targetIndex = 0;
+        var listId = pl.listId;
+        var listTitle = pl.title;
+        var queue = tracks.map(function (t) {
+          var copy = Object.assign({}, t);
+          delete copy.howl;
+          copy.disabled = false;
+          copy.lb_list_id = listId;
+          copy.lb_list_title = listTitle;
+          return copy;
+        });
+        var picked = queue[targetIndex];
+        if (!picked) return;
+        saveLastList(listId, listTitle, queue);
+        lastNowKey = '';
+        $scope.$evalAsync(function () {
+          vm.now = {
+            title: picked.title || '',
+            artist: picked.artist || '',
+            cover: picked.img_url || (picked.lbCover && typeof LB !== 'undefined' && LB && typeof LB.coverUrl === 'function' ? LB.coverUrl(picked.lbCover) : ''),
+            id: picked.id || '',
+            playing: true,
+            listId: listId,
+            listTitle: listTitle,
+            downloadable: !!getDownloadPayload(picked),
+          };
+        });
+        function apply() {
+          var tp = window.threadPlayer;
+          if (!tp || typeof tp.setNewPlaylist !== 'function') return;
+          tp.setNewPlaylist(queue);
+          try { tp.play(targetIndex); } catch (_) {}
+        }
+        if (typeof LB !== 'undefined' && LB && typeof LB.runAsOwner === 'function') {
+          LB.runAsOwner(apply);
+        } else {
+          apply();
+        }
+      };
+
+      // -----------------------------------------------------------------------
+      // 下载
+      // -----------------------------------------------------------------------
+      vm.downloadCurrent = function () {
+        if (vm.downloadBusy) return;
+        var track = getCurrentTrack();
+        var payload = getDownloadPayload(track);
+        if (!payload) return;
+        if (!hasLB()) {
+          showToast('下载失败：插件后端未就绪', 'err');
+          return;
+        }
+        vm.downloadBusy = true;
+        showToast('开始下载...', 'info', 1200);
+        LB.api('/api/download', { method: 'POST', body: payload }).then(
+          function (res) {
+            $scope.$evalAsync(function () { vm.downloadBusy = false; });
+            if (res && res.ok) {
+              showToast('下载完成', 'ok');
+            } else {
+              showToast('下载失败：' + ((res && res.error) || '未知错误'), 'err');
+            }
+          },
+          function (err) {
+            $scope.$evalAsync(function () { vm.downloadBusy = false; });
+            showToast('下载失败：' + ((err && (err.message || err.code)) || '网络错误'), 'err');
+          }
+        );
+      };
+
+      // -----------------------------------------------------------------------
+      // 登录
+      // -----------------------------------------------------------------------
+      function applyAuthStatus(data) {
+        if (!data || typeof data !== 'object' || destroyed) return;
+        var changed = [];
+        var next = {};
+        ['netease', 'qq', 'qishui'].forEach(function (k) {
+          var info = data[k] || {};
+          var logged = !!(info.loggedIn || info.is_login);
+          if (authInitialized && vm.auth[k].loggedIn !== logged) changed.push(k);
+          next[k] = logged;
+        });
+        authInitialized = true;
+        $scope.$evalAsync(function () {
+          ['netease', 'qq', 'qishui'].forEach(function (k) {
+            vm.auth[k].loggedIn = next[k];
+            if (next[k]) vm.auth[k].busy = false;
+          });
+        });
+        changed.forEach(function (k) {
+          var g = findGroup(k);
+          if (g) loadUserPlaylists(g);
+        });
+      }
+
+      function refreshAuthStatus() {
+        if (authInFlight || !hasLB() || destroyed) return Promise.resolve();
+        authInFlight = true;
+        return LB.api('/api/auth/status').then(
+          function (data) {
+            authInFlight = false;
+            applyAuthStatus(data);
+          },
+          function () {
+            authInFlight = false;
+          }
+        );
+      }
+
+      function stopFastAuthPoll() {
+        if (fastAuthTimer) {
+          clearInterval(fastAuthTimer);
+          fastAuthTimer = 0;
+        }
+        var provider = fastAuthProvider;
+        fastAuthProvider = '';
+        fastAuthUntil = 0;
+        if (provider && vm.auth[provider] && !destroyed) {
+          $scope.$evalAsync(function () {
+            if (vm.auth[provider]) vm.auth[provider].busy = false;
+          });
+        }
+      }
+
+      function startFastAuthPoll(provider) {
+        fastAuthProvider = provider;
+        fastAuthUntil = Date.now() + 120000;
+        if (fastAuthTimer) clearInterval(fastAuthTimer);
+        fastAuthTimer = setInterval(function () {
+          if (destroyed || Date.now() > fastAuthUntil) {
+            stopFastAuthPoll();
+            return;
+          }
+          refreshAuthStatus().then(function () {
+            if (fastAuthProvider && vm.auth[fastAuthProvider] && vm.auth[fastAuthProvider].loggedIn) {
+              stopFastAuthPoll();
+            }
+          });
+        }, 1500);
+      }
+
+      vm.toggleLogin = function ($event) {
+        if ($event && typeof $event.stopPropagation === 'function') $event.stopPropagation();
+        vm.loginOpen = !vm.loginOpen;
+        if (vm.loginOpen) refreshAuthStatus();
+      };
+
+      // 汽水扫码登录：auth/open 返回 token，需要轮询 check 接口确认并落盘 cookie
+      function stopQishuiCheck() {
+        if (qishuiTimer) {
+          clearInterval(qishuiTimer);
+          qishuiTimer = 0;
+        }
+        qishuiToken = '';
+      }
+
+      function startQishuiCheck(token) {
+        if (!token || !hasLB()) return;
+        stopQishuiCheck();
+        qishuiToken = String(token);
+        var startedAt = Date.now();
+        var checking = false;
+        qishuiTimer = setInterval(function () {
+          if (destroyed || Date.now() - startedAt > 300000) {
+            stopQishuiCheck();
+            stopFastAuthPoll();
+            return;
+          }
+          if (checking) return;
+          checking = true;
+          LB.api('/api/qishui/login/check?token=' + encodeURIComponent(qishuiToken)).then(
+            function (result) {
+              checking = false;
+              if (destroyed) return;
+              if (result && result.loggedIn) {
+                stopQishuiCheck();
+                stopFastAuthPoll();
+                refreshAuthStatus();
+                return;
+              }
+              var status = String((result && result.status) || '');
+              var code = Number((result && (result.errorCode || result.error_code)) || 0);
+              if (code === 2 || status === 'expired' || status === 'reauth_required') {
+                stopQishuiCheck();
+                stopFastAuthPoll();
+                showToast('二维码已过期，请重新点击登录', 'err');
+              }
+            },
+            function (err) {
+              checking = false;
+              if (destroyed) return;
+              var data = err && err.data;
+              if (data && data.loggedIn) {
+                stopQishuiCheck();
+                stopFastAuthPoll();
+                refreshAuthStatus();
+              }
+            }
+          );
+        }, 2000);
+      }
+
+      vm.openLogin = function (p) {
+        if (!p || !p.key) return;
+        var a = vm.auth[p.key];
+        if (!a || a.busy) return;
+        if (!hasLB()) {
+          showToast('登录失败：插件后端未就绪', 'err');
+          return;
+        }
+        a.busy = true;
+        LB.api('/api/lb/auth/open', {
+          method: 'POST',
+          body: { provider: p.key, async: true },
+        }).then(
+          function (res) {
+            if (res && res.ok === false) {
+              $scope.$evalAsync(function () { a.busy = false; });
+              showToast(
+                '打开登录窗口失败：' + ((res && (res.message || res.error)) || '未知错误'),
+                'err'
+              );
+              return;
+            }
+            if (p.key === 'qishui' && res && res.token) {
+              startQishuiCheck(res.token);
+            }
+            startFastAuthPoll(p.key);
+            refreshAuthStatus();
+          },
+          function (err) {
+            $scope.$evalAsync(function () { a.busy = false; });
+            showToast(
+              '打开登录窗口失败：' + ((err && (err.message || err.code)) || '网络错误'),
+              'err'
+            );
+          }
+        );
+      };
+
+      // -----------------------------------------------------------------------
+      // 背景设置
+      // -----------------------------------------------------------------------
+      function readBgSettings() {
+        if (!hasLB()) return Promise.resolve();
+        return LB.api('/api/lb/storage').then(
+          function (payload) {
+            var map = payload && (payload.data || payload);
+            var raw = map && typeof map === 'object' ? map[BG_STORAGE_KEY] : null;
+            if (typeof raw === 'string') {
+              try { raw = JSON.parse(raw); } catch (_) { raw = null; }
+            }
+            var normalized = normalizeBgSettings(raw);
+            if (destroyed) return;
+            $scope.$evalAsync(function () {
+              vm.bgSettings = normalized;
+            });
+          },
+          function () {}
+        );
+      }
+
+      function saveBgSettings(next) {
+        var normalized = normalizeBgSettings(next);
+        if (destroyed) return Promise.resolve(normalized);
+        $scope.$evalAsync(function () {
+          vm.bgSettings = normalized;
+        });
+        if (!hasLB()) return Promise.resolve(normalized);
+        return LB.api('/api/lb/storage', {
+          method: 'POST',
+          body: { key: BG_STORAGE_KEY, value: normalized },
+        }).then(
+          function () {
+            showToast('背景设置已保存', 'ok', 1500);
+          },
+          function () {
+            showToast('背景设置保存失败', 'err');
+          }
+        );
+      }
+
+      function loadPresets() {
+        function fallback() {
+          return DEFAULT_PRESETS.map(function (p) { return Object.assign({}, p); });
+        }
+        var fetcher = null;
+        try {
+          fetcher = window.fetch('../light/presets/manifest.json', { cache: 'no-store' });
+        } catch (_) {
+          fetcher = null;
+        }
+        if (!fetcher || typeof fetcher.then !== 'function') {
+          return Promise.resolve(fallback());
+        }
+        return fetcher
+          .then(function (res) {
+            if (!res || !res.ok) throw new Error('manifest');
+            return res.json();
+          })
+          .then(function (list) {
+            var arr = Array.isArray(list) ? list : [];
+            var presets = arr
+              .filter(function (p) { return p && p.id; })
+              .map(function (p) {
+                return {
+                  id: String(p.id),
+                  name: p.name || String(p.id),
+                  description: p.description || '',
+                };
+              });
+            return presets.length ? presets : fallback();
+          })
+          .catch(function () { return fallback(); });
+      }
+
+      vm.toggleBg = function () {
+        vm.loginOpen = false;
+        if (vm.view === 'bg') {
+          vm.view = 'playlist';
+          return;
+        }
+        vm.view = 'bg';
+        if (!bgLoaded) {
+          bgLoaded = true;
+          Promise.all([readBgSettings(), loadPresets()]).then(function (res) {
+            var presets = res && res[1];
+            if (destroyed || !Array.isArray(presets)) return;
+            $scope.$evalAsync(function () {
+              vm.presets = presets;
+            });
+          });
+        } else {
+          readBgSettings();
+        }
+      };
+
+      vm.selectPreset = function (p) {
+        if (!p || !p.id) return;
+        var next = Object.assign({}, vm.bgSettings, { presetId: String(p.id) });
+        saveBgSettings(next);
+      };
+
+      vm.toggleLyrics = function () {
+        var next = Object.assign({}, vm.bgSettings, {
+          lyricsEnabled: !vm.bgSettings.lyricsEnabled,
+        });
+        saveBgSettings(next);
+      };
+
+      // -----------------------------------------------------------------------
+      // 事件 / 定时器 / 生命周期
+      // -----------------------------------------------------------------------
+      function onDocumentClick(e) {
+        if (!vm.loginOpen || destroyed) return;
+        var t = e && e.target;
+        if (t && typeof t.closest === 'function' && (t.closest('.lb-login-pop') || t.closest('.lb-btn-login'))) {
+          return;
+        }
+        $scope.$evalAsync(function () {
+          vm.loginOpen = false;
+        });
+      }
+
+      function cleanup() {
+        destroyed = true;
+        if (nowTimer) { clearInterval(nowTimer); nowTimer = 0; }
+        if (authTimer) { clearInterval(authTimer); authTimer = 0; }
+        if (fastAuthTimer) { clearInterval(fastAuthTimer); fastAuthTimer = 0; }
+        if (qishuiTimer) { clearInterval(qishuiTimer); qishuiTimer = 0; }
+        if (toastTimer) { clearTimeout(toastTimer); toastTimer = 0; }
+        if (typeof offBackendEvent === 'function') {
+          try { offBackendEvent(); } catch (_) {}
+          offBackendEvent = null;
+        }
+        document.removeEventListener('click', onDocumentClick);
+      }
+
+      $scope.$on('$destroy', cleanup);
+
+      vm.init = function () {
+        if (initialized) return;
+        initialized = true;
+        if (!isPanelSurface()) return;
+        vm.isPanel = true;
+        vm.groups = [
+          createGroup('netease', '网易云音乐', '网', 'lb-p-netease', false),
+          createGroup('qq', 'QQ音乐', 'Q', 'lb-p-qq', true),
+          createGroup('qishui', '汽水音乐', '汽', 'lb-p-qishui', true),
+          createGroup('local', '本地', '本', 'lb-p-local', false),
+        ];
+        document.addEventListener('click', onDocumentClick);
+        if (typeof LB.onBackendEvent === 'function') {
+          offBackendEvent = LB.onBackendEvent(function (evt) {
+            if (!evt || typeof evt !== 'object') return;
+            if (evt.channel === 'auth.login' || evt.channel === 'auth.changed') {
+              refreshAuthStatus();
+            }
+          });
+        }
+        vm.groups.forEach(function (g) { loadUserPlaylists(g); });
+        refreshAuthStatus();
+        pollNow();
+        nowTimer = setInterval(pollNow, 500);
+        authTimer = setInterval(refreshAuthStatus, 3000);
+      };
+    },
+  ]);
+})();

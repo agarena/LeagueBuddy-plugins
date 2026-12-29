@@ -188,6 +188,8 @@ function createService({ dataDir, cacheDir, pluginDir, hostRequest, log, api }) 
   ensureDir(config.paths.imagesCacheDir);
   ensureDir(config.paths.neteaseTmpDir);
   ensureDir(config.paths.localMusicDir);
+  config.ensureLocalMusicGuide();
+  ensureDir(config.paths.mvDir);
   ensureDir(config.paths.downloadsDir);
   ensureDir(config.paths.audioCacheDir);
   const anonToken = path.join(config.paths.neteaseTmpDir, 'anonymous_token');
@@ -818,6 +820,8 @@ function createService({ dataDir, cacheDir, pluginDir, hostRequest, log, api }) 
       ensureDir(config.paths.imagesCacheDir);
       ensureDir(config.paths.neteaseTmpDir);
       ensureDir(config.paths.localMusicDir);
+      config.ensureLocalMusicGuide();
+      ensureDir(config.paths.mvDir);
       ensureDir(config.paths.downloadsDir);
       ensureDir(config.paths.audioCacheDir);
       const anon = path.join(config.paths.neteaseTmpDir, 'anonymous_token');

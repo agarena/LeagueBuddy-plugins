@@ -8,6 +8,10 @@
  *   GET  /api/audio/cache?key=
  *   POST /api/cache/audio/clear
  *   POST /api/download
+ *   GET  /api/mv/resolve?title=&artist=
+ *   GET  /api/mv/file?id=
+ *   GET  /api/mv/lyric?id=
+ *   GET  /api/mv/list
  * token 鉴权与 OPTIONS 由 app.cjs 统一处理。
  */
 
@@ -19,6 +23,7 @@ const config = require('./config.cjs');
 const { ensureDir } = require('./util.cjs');
 const audioCache = require('./audio-cache.cjs');
 const localMusic = require('./local-music.cjs');
+const mvLibrary = require('./mv-library.cjs');
 const { audioContentTypeForExt, audioExtForContentType, serveFileWithRange } = require('./media.cjs');
 
 function getCore() {
@@ -347,6 +352,49 @@ async function handle(req, res, url) {
   if (pn === '/api/download') {
     if (method !== 'POST') return methodNotAllowed(res, 'POST');
     await handleDownload(req, res);
+    return true;
+  }
+  if (pn === '/api/mv/resolve') {
+    if (method !== 'GET') return methodNotAllowed(res, 'GET');
+    const title = String(url.searchParams.get('title') || '').trim();
+    const artist = String(url.searchParams.get('artist') || '').trim();
+    if (!title || !artist) {
+      sendJson(res, 200, { found: false });
+      return true;
+    }
+    sendJson(res, 200, mvLibrary.resolve(title, artist));
+    return true;
+  }
+  if (pn === '/api/mv/file') {
+    if (method !== 'GET' && method !== 'HEAD') return methodNotAllowed(res, 'GET');
+    const mv = mvLibrary.getMv(url.searchParams.get('id') || '');
+    if (!mv || !mv.videoPath) {
+      sendError(res, 404, 'MV 不存在', 'MV_NOT_FOUND');
+      return true;
+    }
+    const served = serveFileWithRange(req, res, mv.videoPath, 'video/mp4', { 'Cache-Control': 'no-store' });
+    if (!served) sendError(res, 404, 'MV 不存在', 'MV_NOT_FOUND');
+    return true;
+  }
+  if (pn === '/api/mv/lyric') {
+    if (method !== 'GET') return methodNotAllowed(res, 'GET');
+    const id = url.searchParams.get('id') || '';
+    const mv = mvLibrary.getMv(id);
+    if (!mv || !mv.lyricsPath) {
+      sendError(res, 404, '歌词不存在', 'LYRIC_NOT_FOUND');
+      return true;
+    }
+    const lyric = mvLibrary.readLyric(id);
+    if (lyric == null) {
+      sendError(res, 404, '歌词不存在', 'LYRIC_NOT_FOUND');
+      return true;
+    }
+    sendJson(res, 200, { ok: true, lyric });
+    return true;
+  }
+  if (pn === '/api/mv/list') {
+    if (method !== 'GET') return methodNotAllowed(res, 'GET');
+    sendJson(res, 200, { ok: true, items: mvLibrary.list() });
     return true;
   }
   return false;

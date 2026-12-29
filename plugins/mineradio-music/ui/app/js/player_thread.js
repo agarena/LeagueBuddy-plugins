@@ -376,6 +376,16 @@
 
           this.playlist[index].bitrate = bootinfo.bitrate;
           this.playlist[index].platform = bootinfo.platform;
+          if (bootinfo.lbMvId) {
+            this.playlist[index].lbMvId = bootinfo.lbMvId;
+            this.playlist[index].lbMvUrl = bootinfo.lbMvUrl || '';
+            this.playlist[index].lbFallbackUrl =
+              bootinfo.lbFallbackUrl || '';
+          } else {
+            delete this.playlist[index].lbMvId;
+            delete this.playlist[index].lbMvUrl;
+            delete this.playlist[index].lbFallbackUrl;
+          }
 
           this.setMediaURI(msg.data.url, msg.data.id);
           this.setAudioDisabled(false, msg.data.index);
@@ -482,6 +492,29 @@
           onseek() {},
           onvolume() {},
           onloaderror(id, err) {
+            // MV 音轨加载失败：一次性回退到原始本地/缓存音频地址继续播放
+            if (
+              data &&
+              data.lbMvId &&
+              !data.lbMvFallbackTried &&
+              data.lbFallbackUrl &&
+              self.currentAudio === data
+            ) {
+              data.lbMvFallbackTried = true;
+              const fallbackUrl = data.lbFallbackUrl;
+              delete data.lbMvId;
+              delete data.lbMvUrl;
+              self.setMediaURI(fallbackUrl, data.id);
+              try {
+                if (data.howl) data.howl.unload();
+              } catch (_) {}
+              data.howl = null;
+              data.disabled = false;
+              try {
+                self.finishLoad(index, true);
+              } catch (_) {}
+              return;
+            }
             playerSendMessage(this.mode, {
               type: 'BG_PLAYER:PLAY_FAILED',
               data: err,

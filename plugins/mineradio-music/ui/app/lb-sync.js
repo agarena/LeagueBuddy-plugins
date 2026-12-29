@@ -38,6 +38,22 @@
   // 供音频分析桥（analysis-bridge.js）判断当前页面是否拥有真实音频输出
   LB.isAudioOwner = function () { return !!isOwner; };
 
+  // 供面板等界面以 owner 身份执行播放器操作：非 owner 时先认领并排队，拿到所有权后再执行
+  LB.runAsOwner = function (fn) {
+    if (typeof fn !== 'function') return;
+    if (isOwner) {
+      try { fn(window.threadPlayer); } catch (_) {}
+      return;
+    }
+    if (queuedActions.length >= 20) queuedActions.shift();
+    queuedActions.push({
+      fn: function () { fn(this); },
+      args: [],
+      at: Date.now(),
+    });
+    ensureOwnership();
+  };
+
   function safeApi(path, options) {
     return LB.api(path, options).catch(function () { return null; });
   }
@@ -344,7 +360,7 @@
     var local = readLocalState();
     if (!local) return;
     var key = JSON.stringify([
-      trackKey(local.track), local.isPlaying, local.queue.length, local.queueIndex,
+      trackKey(local.track), local.isPlaying, local.durationMs, local.queue.length, local.queueIndex,
       local.playMode, local.volume, local.muted,
     ]);
     var now = Date.now();

@@ -511,6 +511,54 @@ const MediaService = {
       const fail = () => {
         if (typeof playerFailCallback === 'function') playerFailCallback(sound);
       };
+      const resolveMv = () => new Promise((resolve) => {
+        // 仅本地/缓存曲目会走到这里；在线平台歌曲永远不会调用 /api/mv/resolve
+        if (track && track.lbMvFallbackTried) {
+          resolve(null);
+          return;
+        }
+        const title = String((track && (track.title || track.name)) || '').trim();
+        const artist = String((track && track.artist) || '').trim();
+        if (!title || !artist || !window.LB || typeof LB.api !== 'function') {
+          resolve(null);
+          return;
+        }
+        let timer = 0;
+        const timeout = new Promise((res) => {
+          timer = setTimeout(() => res(null), 2500);
+        });
+        const request = Promise.resolve()
+          .then(() =>
+            LB.api(
+              `/api/mv/resolve?title=${encodeURIComponent(
+                title
+              )}&artist=${encodeURIComponent(artist)}`
+            )
+          )
+          .then((data) => {
+            if (
+              data &&
+              data.found === true &&
+              data.mv &&
+              typeof data.mv === 'object' &&
+              data.mv.videoUrl
+            ) {
+              return data.mv;
+            }
+            return null;
+          })
+          .catch(() => null);
+        Promise.race([request, timeout]).then(
+          (mv) => {
+            clearTimeout(timer);
+            resolve(mv || null);
+          },
+          () => {
+            clearTimeout(timer);
+            resolve(null);
+          }
+        );
+      });
       const build = () => {
         const base = (window.LB && LB.base) || '';
         const token = (window.LB && LB.token) || '';
@@ -518,7 +566,7 @@ const MediaService = {
           fail();
           return;
         }
-        let url = '';
+        let fallbackUrl = '';
         if (isLocalTrack) {
           let localPath = String((track && track.localPath) || '');
           if (!localPath && trackId.indexOf('local:') === 0) {
@@ -532,7 +580,7 @@ const MediaService = {
             fail();
             return;
           }
-          url = `${base}/api/local/audio?path=${encodeURIComponent(
+          fallbackUrl = `${base}/api/local/audio?path=${encodeURIComponent(
             localPath
           )}&token=${encodeURIComponent(token)}`;
         } else {
@@ -543,14 +591,50 @@ const MediaService = {
             fail();
             return;
           }
-          url = `${base}/api/audio/cache?key=${encodeURIComponent(
+          fallbackUrl = `${base}/api/audio/cache?key=${encodeURIComponent(
             key
           )}&token=${encodeURIComponent(token)}`;
         }
-        successCallback({
-          url,
-          bitrate: '',
-          platform: isLocalTrack ? 'local' : 'cache',
+        const platform = isLocalTrack ? 'local' : 'cache';
+        resolveMv().then((mv) => {
+          if (mv) {
+            const rawVideoUrl = String(mv.videoUrl || '');
+            let mvUrl = rawVideoUrl;
+            if (!/^https?:\/\//i.test(mvUrl)) {
+              mvUrl = base + (mvUrl.charAt(0) === '/' ? mvUrl : '/' + mvUrl);
+            }
+            if (token && !/[?&]token=/.test(mvUrl)) {
+              mvUrl +=
+                (mvUrl.indexOf('?') >= 0 ? '&' : '?') +
+                'token=' +
+                encodeURIComponent(token);
+            }
+            if (mvUrl) {
+              const mvId = mv.id != null ? String(mv.id) : '';
+              if (track && typeof track === 'object') {
+                track.lbMvId = mvId;
+                track.lbMvUrl = mvUrl;
+                track.lbFallbackUrl = fallbackUrl;
+              }
+              sound.lbMvId = mvId;
+              sound.lbMvUrl = mvUrl;
+              sound.lbFallbackUrl = fallbackUrl;
+              successCallback({
+                url: mvUrl,
+                bitrate: '',
+                platform,
+                lbMvId: mvId,
+                lbMvUrl: mvUrl,
+                lbFallbackUrl: fallbackUrl,
+              });
+              return;
+            }
+          }
+          successCallback({
+            url: fallbackUrl,
+            bitrate: '',
+            platform,
+          });
         });
       };
       if (window.LB && LB.ready && typeof LB.ready.then === 'function') {

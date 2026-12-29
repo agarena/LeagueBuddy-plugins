@@ -65,6 +65,10 @@
       type="text/javascript"
       src="js/controller/instant_search.js"
     ></script>
+    <script
+      type="text/javascript"
+      src="js/controller/lb_panel.js"
+    ></script>
     <script>
       if (window.module) module = window.module;
     </script>
@@ -72,6 +76,174 @@
   </head>
 
   <body>
+    <!-- 新面板（panel surface）：独立块实现；widget 下不渲染 -->
+    <div class="lb-panel-shell" ng-controller="LbPanelController as vm" ng-init="vm.init()" ng-cloak>
+      <div class="lb-panel-root" ng-if="vm.isPanel">
+        <div class="lb-panel-main">
+          <!-- 歌单视图 -->
+          <div class="lb-panel-view" ng-if="vm.view === 'playlist'">
+            <div
+              class="lb-login-backdrop"
+              ng-if="vm.showLoginBackdrop()"
+              ng-click="vm.openLoginFromBackdrop($event)"
+            >
+              <span class="lb-login-backdrop-text">点此登录网易云、QQ、汽水音乐，可获取歌单</span>
+              <span class="lb-login-backdrop-arrow" aria-hidden="true"></span>
+            </div>
+            <div
+              class="lb-platform"
+              ng-repeat="group in vm.groups track by group.key"
+              ng-if="vm.isGroupVisible(group)"
+              ng-class="{'lb-collapsed': group.collapsed}"
+            >
+              <div class="lb-platform-head" ng-click="vm.toggleGroup(group)">
+                <span class="lb-p-icon" ng-class="group.iconClass">{{ group.icon }}</span>
+                <span class="lb-platform-name">{{ group.name }}</span>
+                <span class="lb-platform-count" ng-if="!group.loading">{{ group.playlists.length }} 个歌单</span>
+                <span class="lb-platform-count" ng-if="group.loading">加载中...</span>
+                <span class="lb-platform-arrow">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
+                </span>
+              </div>
+              <div class="lb-platform-body" ng-if="!group.collapsed">
+                <div
+                  class="lb-playlist"
+                  ng-repeat="pl in group.playlists track by pl.listId"
+                  ng-class="{'lb-open': pl.open, 'lb-active': vm.isPlayingList(pl)}"
+                >
+                  <div class="lb-playlist-head" ng-click="vm.togglePlaylist(pl)">
+                    <span class="lb-playlist-arrow">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg>
+                    </span>
+                    <span class="lb-playlist-name">{{ pl.title }}</span>
+                    <span class="lb-rec-tag" ng-if="pl.recommended">推荐</span>
+                    <span class="lb-playing-tag" ng-if="vm.isPlayingList(pl)">正在播放</span>
+                    <span class="lb-playlist-path" ng-if="pl.path">（{{ pl.path }}）</span>
+                  </div>
+                  <div class="lb-playlist-body" ng-if="pl.open">
+                    <div class="lb-empty-hint" ng-if="pl.loading">加载中...</div>
+                    <div class="lb-empty-hint" ng-if="!pl.loading && pl.tracks.length === 0">{{ pl.emptyText || '暂无歌曲' }}</div>
+                    <div
+                      class="lb-song"
+                      ng-repeat="song in pl.tracks track by $index"
+                      ng-class="{'lb-current': vm.isCurrentSong(pl, song)}"
+                      ng-click="vm.playSong(pl, song, $index)"
+                    >
+                      <span class="lb-song-index">
+                        <span class="lb-eq" ng-if="vm.isCurrentSong(pl, song)"><i></i><i></i><i></i></span>
+                        <span ng-if="!vm.isCurrentSong(pl, song)">{{ $index + 1 }}</span>
+                      </span>
+                      <span class="lb-song-title">{{ song.title || song.name }}</span>
+                      <span class="lb-song-artist">{{ song.artist }}</span>
+                    </div>
+                  </div>
+                </div>
+                <div
+                  class="lb-empty-hint lb-group-empty"
+                  ng-if="!group.loading && group.userEmpty && group.userHint"
+                >{{ group.userHint }}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 背景设置视图 -->
+          <div class="lb-panel-view" ng-if="vm.view === 'bg'">
+            <div class="lb-view-title"><span>背景设置</span></div>
+            <div class="lb-bg-grid">
+              <div
+                class="lb-preset-card"
+                ng-repeat="p in vm.presets track by p.id"
+                ng-class="{'lb-active': vm.bgSettings.presetId === p.id}"
+                ng-click="vm.selectPreset(p)"
+              >
+                <div class="lb-preset-thumb"></div>
+                <div class="lb-preset-body">
+                  <div class="lb-preset-name">
+                    {{ p.name }}
+                    <span class="lb-preset-badge" ng-if="vm.bgSettings.presetId === p.id">当前使用</span>
+                  </div>
+                  <div class="lb-preset-desc">{{ p.description }}</div>
+                </div>
+              </div>
+            </div>
+            <div class="lb-lyric-toggle-row">
+              <div>
+                <div class="lb-toggle-label">背景大字歌词</div>
+                <div class="lb-toggle-sub">统一控制普通歌曲是否在背景显示大字歌词；MV 模式始终不显示</div>
+              </div>
+              <div
+                class="lb-switch"
+                ng-class="{'lb-on': vm.bgSettings.lyricsEnabled}"
+                ng-click="vm.toggleLyrics()"
+              ></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 底部栏 -->
+        <div class="lb-bottombar">
+          <div class="lb-now-cover">
+            <img
+              ng-if="vm.now.cover"
+              ng-src="{{ vm.now.cover }}"
+              err-src="images/placeholder.png"
+            />
+            <svg ng-if="!vm.now.cover" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+          </div>
+          <div class="lb-now-info">
+            <div class="lb-now-title">{{ vm.now.title || '未在播放' }}</div>
+            <div class="lb-now-artist">{{ vm.now.artist || '选择歌曲开始播放' }}</div>
+          </div>
+          <button
+            class="lb-icon-btn"
+            ng-if="vm.now.downloadable"
+            ng-disabled="vm.downloadBusy"
+            ng-click="vm.downloadCurrent()"
+            title="下载到本地"
+            aria-label="下载"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M4 21h16"></path></svg>
+          </button>
+          <span class="lb-bar-sep"></span>
+          <button
+            class="lb-pill-btn lb-btn-login"
+            ng-class="{'lb-active': vm.loginOpen}"
+            ng-click="vm.toggleLogin($event)"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>
+            <span>登录</span>
+          </button>
+          <button
+            class="lb-pill-btn"
+            ng-class="{'lb-active': vm.view === 'bg'}"
+            ng-click="vm.toggleBg()"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="m21 15-5-5L5 20"></path></svg>
+            <span>{{ vm.view === 'bg' ? '返回歌单' : '背景设置' }}</span>
+          </button>
+        </div>
+
+        <!-- 登录浮层：底部栏上方向上展开 -->
+        <div class="lb-login-pop" ng-if="vm.loginOpen" ng-click="$event.stopPropagation()">
+          <div class="lb-login-pop-head">选择要登录的平台</div>
+          <div
+            class="lb-login-pop-item"
+            ng-repeat="p in vm.loginProviders track by p.key"
+            ng-click="vm.openLogin(p)"
+          >
+            <span class="lb-p-icon" ng-class="p.iconClass">{{ p.icon }}</span>
+            <span class="lb-login-pop-name">{{ p.name }}</span>
+            <span class="lb-login-pop-status" ng-class="vm.auth[p.key].loggedIn ? 'lb-on' : 'lb-off'">
+              <i class="lb-light" ng-class="vm.auth[p.key].loggedIn ? 'lb-on' : 'lb-off'"></i>
+              {{ vm.auth[p.key].loggedIn ? '已登录' : (vm.auth[p.key].busy ? '登录中...' : '未登录') }}
+            </span>
+          </div>
+        </div>
+
+        <div class="lb-panel-toast" ng-if="vm.toast.show" ng-class="'lb-toast-' + vm.toast.kind">{{ vm.toast.text }}</div>
+      </div>
+    </div>
+
     <div ng-controller="ProfileController" ng-init="initProfile()">
       <div class="body" ng-if="theme==='white' || theme==='black' ">
         <div

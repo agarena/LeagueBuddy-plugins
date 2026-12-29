@@ -33,13 +33,53 @@ const paths = {
   imagesCacheDir: path.join(cacheDir, 'images'),
   neteaseTmpDir: path.join(cacheDir, 'netease-tmp'),
   localMusicDir: path.join(dataDir, 'local-music'),
+  localMusicGuideFile: path.join(dataDir, 'local-music', '使用说明.md'),
+  mvDir: path.join(dataDir, 'mv'),
   downloadsDir: path.join(dataDir, 'downloads'),
   audioCacheDir: path.join(cacheDir, 'audio'),
 };
 
+const LOCAL_MUSIC_GUIDE = [
+  '# 本地音乐使用说明',
+  '',
+  '把音频文件放进这个文件夹（local-music），播放器会自动扫描并显示为本地歌单。',
+  '',
+  '## 怎么放',
+  '',
+  '- 每个子文件夹就是一个本地歌单，歌单名就是文件夹名。',
+  '- 直接放在本文件夹根目录的音频，会归入「本地音乐」歌单。',
+  '- 只读取子文件夹里直接放着的音频文件；不支持嵌套文件夹，嵌套子目录会被忽略。',
+  '',
+  '## 支持格式',
+  '',
+  'mp3、flac、m4a、aac、wav、ogg、opus。',
+  '',
+  '## 推荐命名',
+  '',
+  '- 推荐命名为：`歌名 - 歌手.mp3`（歌名和歌手之间用一个空格 + 横杠 + 空格分隔）。',
+  '- 例如：`孤勇者 - 陈奕迅.mp3`。',
+  '- 文件名里没有横杠时，整个文件名（去掉扩展名）会当作歌名，歌手留空。',
+  '- 歌名或歌手里本身带横杠时，以第一个「 - 」为分隔。',
+  '',
+  '## 提示',
+  '',
+  '- 这个文件只是说明，可以按自己的习惯修改，播放器不会覆盖它。',
+  '- 增删文件后，刷新歌单即可看到变化。',
+  '',
+].join('\n');
+
 function ensureDir(dir) {
   try {
     fs.mkdirSync(dir, { recursive: true });
+  } catch (_) {}
+}
+
+function ensureLocalMusicGuide() {
+  ensureDir(paths.localMusicDir);
+  try {
+    if (!fs.existsSync(paths.localMusicGuideFile)) {
+      fs.writeFileSync(paths.localMusicGuideFile, LOCAL_MUSIC_GUIDE, 'utf8');
+    }
   } catch (_) {}
 }
 
@@ -51,6 +91,8 @@ function ensureBaseDirs() {
   ensureDir(paths.imagesCacheDir);
   ensureDir(paths.neteaseTmpDir);
   ensureDir(paths.localMusicDir);
+  ensureLocalMusicGuide();
+  ensureDir(paths.mvDir);
   ensureDir(paths.downloadsDir);
   ensureDir(paths.audioCacheDir);
   const anonToken = path.join(paths.neteaseTmpDir, 'anonymous_token');
@@ -87,4 +129,14 @@ function emitEvent(channel, payload) {
   } catch (_) {}
 }
 
-module.exports = { paths, ensureDir, ensureBaseDirs, setHostRequest, hostRequest, setEventSink, emitEvent };
+module.exports = {
+  paths,
+  LOCAL_MUSIC_GUIDE,
+  ensureDir,
+  ensureLocalMusicGuide,
+  ensureBaseDirs,
+  setHostRequest,
+  hostRequest,
+  setEventSink,
+  emitEvent,
+};

@@ -122,6 +122,7 @@
       return {
         resize: function () {},
         destroy: function () {},
+        setPaused: function () {},
         getAnalysis: function () { return stubAnalysis; },
         analysis: stubAnalysis,
       };
@@ -406,6 +407,7 @@
 
     var running = false;
     var destroyed = false;
+    var manualPaused = false;
     var rafId = 0;
     var lastFrameAt = 0;
     var startAt = 0;
@@ -464,8 +466,16 @@
     }
 
     function onVisibility() {
+      if (manualPaused) return;
       if (document.hidden) stopLoop();
       else startLoop();
+    }
+
+    // MV 播放期间暂停律动渲染（保留 SSE 连接，恢复时无需重连）
+    function setPaused(paused) {
+      manualPaused = !!paused;
+      if (manualPaused) stopLoop();
+      else if (!document.hidden && !destroyed) startLoop();
     }
 
     var ro = null;
@@ -518,6 +528,7 @@
     return {
       resize: resize,
       destroy: destroy,
+      setPaused: setPaused,
       getAnalysis: function () { return analysis; },
       analysis: analysis,
       getPresetId: function () { return currentPresetId; },
