@@ -630,6 +630,15 @@
 
       function loadPlaylistTracks(pl) {
         if (!pl || pl.loading) return;
+        if (isActivePlaylist(pl)) {
+          var activeQueue = getQueueTracksForList(pl.listId);
+          if (activeQueue.length) {
+            pl.tracks = cloneQueueTracks(activeQueue);
+            pl.loaded = true;
+            pl.loading = false;
+            return Promise.resolve();
+          }
+        }
         pl.loading = true;
         Promise.resolve()
           .then(function () { return loadTracksFor(pl); })
@@ -682,24 +691,48 @@
         if (track.lb_list_id) {
           return { id: String(track.lb_list_id), title: String(track.lb_list_title || '') };
         }
-        var byLast = lookupTrackList(track.id);
-        if (byLast) return byLast;
-        if (Array.isArray(vm.groups)) {
-          for (var gi = 0; gi < vm.groups.length; gi += 1) {
-            var pls = vm.groups[gi].playlists || [];
-            for (var pi = 0; pi < pls.length; pi += 1) {
-              var pl = pls[pi];
-              if (pl && pl.loaded && Array.isArray(pl.tracks)) {
-                for (var ti = 0; ti < pl.tracks.length; ti += 1) {
-                  if (pl.tracks[ti] && pl.tracks[ti].id === track.id) {
-                    return { id: pl.listId, title: pl.title };
-                  }
-                }
-              }
-            }
-          }
-        }
-        return null;
+        return lookupTrackList(track.id);
+      }
+
+      // 正在播放的歌单以当前播放队列为唯一数据源，避免面板重新拉取到不同的列表
+      function cloneQueueTracks(tracks) {
+        return (tracks || []).map(function (t) {
+          var copy = Object.assign({}, t);
+          delete copy.howl;
+          copy.disabled = false;
+          return copy;
+        });
+      }
+
+      function getQueueTracksForList(listId) {
+        var id = String(listId || '');
+        if (!id) return [];
+        var tp = window.threadPlayer;
+        var list = tp && Array.isArray(tp.playlist) ? tp.playlist : [];
+        if (!list.length) return [];
+        var conflicting = list.some(function (t) {
+          return t && t.lb_list_id && String(t.lb_list_id) !== id;
+        });
+        if (conflicting) return [];
+        var tagged = list.some(function (t) { return t && t.lb_list_id; });
+        var nowInfo = readNow();
+        var nowListId = (nowInfo && nowInfo.listId) || (vm.now && vm.now.listId) || '';
+        if (tagged || nowListId === id) return list.slice();
+        return [];
+      }
+
+      function isActivePlaylist(pl) {
+        if (!pl) return false;
+        var nowInfo = readNow();
+        var listId = (nowInfo && nowInfo.listId) || (vm.now && vm.now.listId) || '';
+        return !!listId && String(listId) === String(pl.listId || '');
+      }
+
+      function scrollCurrentSongIntoView() {
+        try {
+          var el = document.querySelector('.lb-panel-root .lb-song.lb-current');
+          if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' });
+        } catch (_) {}
       }
 
       function getCurrentTrack() {
@@ -814,7 +847,19 @@
       vm.togglePlaylist = function (pl) {
         if (!pl) return;
         pl.open = !pl.open;
-        if (pl.open && !pl.loaded && !pl.loading) loadPlaylistTracks(pl);
+        if (!pl.open) return;
+        if (isActivePlaylist(pl)) {
+          var activeQueue = getQueueTracksForList(pl.listId);
+          if (activeQueue.length) {
+            pl.tracks = cloneQueueTracks(activeQueue);
+            pl.loaded = true;
+            pl.loading = false;
+            setTimeout(scrollCurrentSongIntoView, 80);
+            return;
+          }
+        }
+        if (!pl.loaded && !pl.loading) loadPlaylistTracks(pl);
+        setTimeout(scrollCurrentSongIntoView, 120);
       };
 
       vm.deleteLocalSong = function (pl, song, index, $event) {
