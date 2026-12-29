@@ -1,7 +1,7 @@
 {
-  "version": "2.0.14",
-  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.29/LeagueBuddy-plugin-mineradio-music-2.0.14.zip",
-  "sha256": "38bbc4b486d5ce5276cbb618b92ef5f4df9542dc18674760009ffed8d50042c4",
-  "notes": "音乐播放器 2.0.14：面板显示尺寸与预览稿 900×620 完全对齐（补偿宿主大窗口缩放）；移除 QQ 多余的本地上传/直播歌单，修复本地空状态样式泄漏与文字行高差异。",
+  "version": "2.0.15",
+  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.29/LeagueBuddy-plugin-mineradio-music-2.0.15.zip",
+  "sha256": "2cbadbec0cd116ddea062cea6b634f911872237eaf0c1e8b899f032917e5bff4",
+  "notes": "音乐播放器 2.0.15：修复面板字体模糊（改为原生缩放）；歌单标注“平台推荐/我的歌单”，恢复并标注本地上传/直播歌单；本地与缓存歌曲增加删除按钮，同时清理音频、同名字幕与匹配 MV；首页设置按钮缩小放右上角，播放列表按钮改为弹出当前播放列表且不打断播放；面板点歌会切换队列并从所点歌曲开始播放。",
   "minAppVersion": "1.3.0"
 }
