@@ -1322,19 +1322,33 @@
         );
       }
 
+      var BG_RANGE_KEYS = {
+        lbBgX: { key: 'lyricsOffsetX', min: 10, max: 90, round: true },
+        lbBgY: { key: 'lyricsOffsetY', min: 20, max: 85, round: true },
+        lbBgIntensity: { key: 'intensity', min: 0.4, max: 1.6, round: false },
+        lbBgParticles: { key: 'particleCount', min: 0, max: 120, round: true },
+        lbBgOpacity: { key: 'lyricsOpacity', min: 0.15, max: 0.9, round: false },
+        lbBgScale: { key: 'lyricsScale', min: 0.75, max: 1.35, round: false },
+      };
+
       function syncBgPreview() {
+        var s = vm.bgSettings || {};
         var lyricEl = document.getElementById('lbBgPreviewLyrics');
         if (lyricEl) {
-          var s = vm.bgSettings || {};
           lyricEl.style.left = (Number(s.lyricsOffsetX) || 50) + '%';
           lyricEl.style.top = (Number(s.lyricsOffsetY) || 58) + '%';
           lyricEl.style.opacity = String(Math.max(0.3, Math.min(1, Number(s.lyricsOpacity) || 0.42)));
+          lyricEl.style.fontSize = (16 * (Number(s.lyricsScale) || 1)).toFixed(1) + 'px';
           lyricEl.style.display = s.lyricsEnabled === false ? 'none' : '';
         }
-        var xEl = document.getElementById('lbBgX');
-        var yEl = document.getElementById('lbBgY');
-        if (xEl) xEl.value = String(Math.round(Number(vm.bgSettings.lyricsOffsetX) || 50));
-        if (yEl) yEl.value = String(Math.round(Number(vm.bgSettings.lyricsOffsetY) || 58));
+        Object.keys(BG_RANGE_KEYS).forEach(function (id) {
+          var el = document.getElementById(id);
+          var def = BG_RANGE_KEYS[id];
+          if (!el) return;
+          var v = Number(s[def.key]);
+          if (!isFinite(v)) return;
+          el.value = String(def.round ? Math.round(v) : v);
+        });
       }
 
       function scheduleBgSave() {
@@ -1390,18 +1404,14 @@
       function onBgRangeInput(evt) {
         var t = evt && evt.target;
         if (!t || !t.id) return;
-        if (t.id !== 'lbBgX' && t.id !== 'lbBgY') return;
-        var v = Math.round(Number(t.value));
+        var def = BG_RANGE_KEYS[t.id];
+        if (!def) return;
+        var v = Number(t.value);
         if (!isFinite(v)) return;
-        if (t.id === 'lbBgX') {
-          vm.bgSettings = Object.assign({}, vm.bgSettings, {
-            lyricsOffsetX: Math.max(10, Math.min(90, v)),
-          });
-        } else {
-          vm.bgSettings = Object.assign({}, vm.bgSettings, {
-            lyricsOffsetY: Math.max(20, Math.min(85, v)),
-          });
-        }
+        v = Math.max(def.min, Math.min(def.max, def.round ? Math.round(v) : v));
+        var patch = {};
+        patch[def.key] = v;
+        vm.bgSettings = Object.assign({}, vm.bgSettings, patch);
         syncBgPreview();
         $scope.$evalAsync(function () { syncBgPreview(); });
         scheduleBgSave();
@@ -1409,7 +1419,7 @@
 
       function onBgRangeChange(evt) {
         var t = evt && evt.target;
-        if (!t || (t.id !== 'lbBgX' && t.id !== 'lbBgY')) return;
+        if (!t || !BG_RANGE_KEYS[t.id]) return;
         if (bgSaveTimer) {
           clearTimeout(bgSaveTimer);
           bgSaveTimer = 0;
@@ -1484,6 +1494,13 @@
       vm.toggleLyrics = function () {
         var next = Object.assign({}, vm.bgSettings, {
           lyricsEnabled: !vm.bgSettings.lyricsEnabled,
+        });
+        saveBgSettings(next);
+      };
+
+      vm.toggleTranslation = function () {
+        var next = Object.assign({}, vm.bgSettings, {
+          showTranslation: !vm.bgSettings.showTranslation,
         });
         saveBgSettings(next);
       };

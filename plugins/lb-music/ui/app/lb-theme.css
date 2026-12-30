@@ -1719,6 +1719,29 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
   font-variant-numeric: tabular-nums;
 }
 
+.lb-bg-controls {
+  margin-top: 10px;
+  padding: 10px 12px 4px;
+  border-radius: 6.4px;
+  border: 0.8px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.02);
+  max-width: 393.6px;
+}
+
+.lb-bg-controls .lb-bg-range-row {
+  grid-template-columns: 72px 1fr 38px;
+}
+
+.lb-bg-trans-row {
+  margin: 8px 0 8px;
+  padding: 8px 0 0;
+  border: 0;
+  border-top: 0.8px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0;
+  background: transparent;
+  max-width: none;
+}
+
 .lb-switch {
   margin-left: auto;
   width: 30.4px;

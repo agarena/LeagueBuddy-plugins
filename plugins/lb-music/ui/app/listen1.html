@@ -225,6 +225,39 @@
                 <span class="lb-bg-range-val">{{ vm.bgSettings.lyricsOffsetY }}</span>
               </div>
             </div>
+            <div class="lb-bg-controls">
+              <div class="lb-bg-range-row">
+                <label for="lbBgIntensity">律动强度</label>
+                <input id="lbBgIntensity" type="range" min="0.4" max="1.6" step="0.05" value="{{ vm.bgSettings.intensity }}" />
+                <span class="lb-bg-range-val">{{ vm.bgSettings.intensity | number:2 }}</span>
+              </div>
+              <div class="lb-bg-range-row">
+                <label for="lbBgParticles">粒子数量</label>
+                <input id="lbBgParticles" type="range" min="0" max="120" step="1" value="{{ vm.bgSettings.particleCount }}" />
+                <span class="lb-bg-range-val">{{ vm.bgSettings.particleCount }}</span>
+              </div>
+              <div class="lb-bg-range-row">
+                <label for="lbBgOpacity">歌词透明度</label>
+                <input id="lbBgOpacity" type="range" min="0.15" max="0.9" step="0.01" value="{{ vm.bgSettings.lyricsOpacity }}" />
+                <span class="lb-bg-range-val">{{ vm.bgSettings.lyricsOpacity | number:2 }}</span>
+              </div>
+              <div class="lb-bg-range-row">
+                <label for="lbBgScale">歌词大小</label>
+                <input id="lbBgScale" type="range" min="0.75" max="1.35" step="0.01" value="{{ vm.bgSettings.lyricsScale }}" />
+                <span class="lb-bg-range-val">{{ vm.bgSettings.lyricsScale | number:2 }}</span>
+              </div>
+              <div class="lb-lyric-toggle-row lb-bg-trans-row">
+                <div>
+                  <div class="lb-toggle-label">显示译文</div>
+                  <div class="lb-toggle-sub">背景大字歌词下方显示翻译歌词</div>
+                </div>
+                <div
+                  class="lb-switch"
+                  ng-class="{'lb-on': vm.bgSettings.showTranslation}"
+                  ng-click="vm.toggleTranslation()"
+                ></div>
+              </div>
+            </div>
           </div>
         </div>
 
