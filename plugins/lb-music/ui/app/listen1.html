@@ -209,6 +209,22 @@
                 ng-click="vm.toggleLyrics()"
               ></div>
             </div>
+            <div class="lb-bg-lyrics-card">
+              <div class="lb-bg-preview" id="lbBgPreview" aria-label="拖动预览中的歌词调整位置">
+                <div class="lb-bg-preview-lyrics" id="lbBgPreviewLyrics">谁说站在光里的才算英雄</div>
+              </div>
+              <div class="lb-bg-preview-hint">在预览框内拖动歌词，调整房间背景大字歌词的显示位置</div>
+              <div class="lb-bg-range-row">
+                <label for="lbBgX">左右位置</label>
+                <input id="lbBgX" type="range" min="10" max="90" step="1" value="{{ vm.bgSettings.lyricsOffsetX }}" />
+                <span class="lb-bg-range-val">{{ vm.bgSettings.lyricsOffsetX }}</span>
+              </div>
+              <div class="lb-bg-range-row">
+                <label for="lbBgY">上下位置</label>
+                <input id="lbBgY" type="range" min="20" max="85" step="1" value="{{ vm.bgSettings.lyricsOffsetY }}" />
+                <span class="lb-bg-range-val">{{ vm.bgSettings.lyricsOffsetY }}</span>
+              </div>
+            </div>
           </div>
         </div>
 

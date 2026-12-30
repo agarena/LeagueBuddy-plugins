@@ -1,7 +1,7 @@
 {
-  "version": "2.1.4",
-  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.30/LeagueBuddy-plugin-lb-music-2.1.4.zip",
-  "sha256": "67b1d986d2ff89752c6a63e40b17a86b8cd7b04c56814e248595b67a9d6cad99",
-  "notes": "音乐播放器 2.1.4：QQ 音乐只保留每日推荐；提升展开面板字体清晰度；背景大字歌词支持在设置面板预览区拖动与左右/上下位置调节。",
+  "version": "2.1.5",
+  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.30/LeagueBuddy-plugin-lb-music-2.1.5.zip",
+  "sha256": "e47d0ee1cbd4328dd9cbab0360d2898167221515e9b7671eef7b8956fb12332e",
+  "notes": "音乐播放器 2.1.5：在完整播放器的背景设置页内新增歌词位置拖动预览与左右/上下位置滑块。",
   "minAppVersion": "1.3.0"
 }

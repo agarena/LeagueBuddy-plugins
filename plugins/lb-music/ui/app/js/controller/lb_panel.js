@@ -148,6 +148,8 @@
       var authInFlight = false;
       var authInitialized = false;
       var bgLoaded = false;
+      var bgDrag = null;
+      var bgSaveTimer = 0;
 
       vm.isPanel = false;
       vm.isQueueMode = false;
@@ -1291,17 +1293,20 @@
             if (destroyed) return;
             $scope.$evalAsync(function () {
               vm.bgSettings = normalized;
+              syncBgPreview();
             });
           },
           function () {}
         );
       }
 
-      function saveBgSettings(next) {
+      function saveBgSettings(next, opts) {
         var normalized = normalizeBgSettings(next);
+        var silent = !!(opts && opts.silent);
         if (destroyed) return Promise.resolve(normalized);
         $scope.$evalAsync(function () {
           vm.bgSettings = normalized;
+          syncBgPreview();
         });
         if (!hasLB()) return Promise.resolve(normalized);
         return LB.api('/api/lb/storage', {
@@ -1309,12 +1314,107 @@
           body: { key: BG_STORAGE_KEY, value: normalized },
         }).then(
           function () {
-            showToast('背景设置已保存', 'ok', 1500);
+            if (!silent) showToast('背景设置已保存', 'ok', 1500);
           },
           function () {
             showToast('背景设置保存失败', 'err');
           }
         );
+      }
+
+      function syncBgPreview() {
+        var lyricEl = document.getElementById('lbBgPreviewLyrics');
+        if (lyricEl) {
+          var s = vm.bgSettings || {};
+          lyricEl.style.left = (Number(s.lyricsOffsetX) || 50) + '%';
+          lyricEl.style.top = (Number(s.lyricsOffsetY) || 58) + '%';
+          lyricEl.style.opacity = String(Math.max(0.3, Math.min(1, Number(s.lyricsOpacity) || 0.42)));
+          lyricEl.style.display = s.lyricsEnabled === false ? 'none' : '';
+        }
+        var xEl = document.getElementById('lbBgX');
+        var yEl = document.getElementById('lbBgY');
+        if (xEl) xEl.value = String(Math.round(Number(vm.bgSettings.lyricsOffsetX) || 50));
+        if (yEl) yEl.value = String(Math.round(Number(vm.bgSettings.lyricsOffsetY) || 58));
+      }
+
+      function scheduleBgSave() {
+        if (bgSaveTimer) return;
+        bgSaveTimer = setTimeout(function () {
+          bgSaveTimer = 0;
+          saveBgSettings(vm.bgSettings, { silent: true });
+        }, 140);
+      }
+
+      function applyBgDrag(evt) {
+        if (!bgDrag || !bgDrag.wrap) return;
+        var rect = bgDrag.wrap.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        var x = Math.round(Math.max(10, Math.min(90, ((evt.clientX - rect.left) / rect.width) * 100)));
+        var y = Math.round(Math.max(20, Math.min(85, ((evt.clientY - rect.top) / rect.height) * 100)));
+        vm.bgSettings = Object.assign({}, vm.bgSettings, { lyricsOffsetX: x, lyricsOffsetY: y });
+        syncBgPreview();
+        $scope.$evalAsync(function () { syncBgPreview(); });
+        scheduleBgSave();
+      }
+
+      function onBgPointerDown(evt) {
+        var t = evt && evt.target;
+        var wrap = t && typeof t.closest === 'function' ? t.closest('#lbBgPreview') : null;
+        if (!wrap) return;
+        if (evt.button !== undefined && evt.button !== 0) return;
+        bgDrag = { wrap: wrap, pointerId: evt.pointerId };
+        try { wrap.setPointerCapture(evt.pointerId); } catch (_) {}
+        wrap.classList.add('is-dragging');
+        applyBgDrag(evt);
+        if (typeof evt.preventDefault === 'function') evt.preventDefault();
+      }
+
+      function onBgPointerMove(evt) {
+        if (!bgDrag) return;
+        applyBgDrag(evt);
+      }
+
+      function onBgPointerUp(evt) {
+        if (!bgDrag) return;
+        var wrap = bgDrag.wrap;
+        try { if (evt && wrap) wrap.releasePointerCapture(evt.pointerId); } catch (_) {}
+        if (wrap) wrap.classList.remove('is-dragging');
+        bgDrag = null;
+        if (bgSaveTimer) {
+          clearTimeout(bgSaveTimer);
+          bgSaveTimer = 0;
+        }
+        saveBgSettings(vm.bgSettings, { silent: true });
+      }
+
+      function onBgRangeInput(evt) {
+        var t = evt && evt.target;
+        if (!t || !t.id) return;
+        if (t.id !== 'lbBgX' && t.id !== 'lbBgY') return;
+        var v = Math.round(Number(t.value));
+        if (!isFinite(v)) return;
+        if (t.id === 'lbBgX') {
+          vm.bgSettings = Object.assign({}, vm.bgSettings, {
+            lyricsOffsetX: Math.max(10, Math.min(90, v)),
+          });
+        } else {
+          vm.bgSettings = Object.assign({}, vm.bgSettings, {
+            lyricsOffsetY: Math.max(20, Math.min(85, v)),
+          });
+        }
+        syncBgPreview();
+        $scope.$evalAsync(function () { syncBgPreview(); });
+        scheduleBgSave();
+      }
+
+      function onBgRangeChange(evt) {
+        var t = evt && evt.target;
+        if (!t || (t.id !== 'lbBgX' && t.id !== 'lbBgY')) return;
+        if (bgSaveTimer) {
+          clearTimeout(bgSaveTimer);
+          bgSaveTimer = 0;
+        }
+        saveBgSettings(vm.bgSettings, { silent: true });
       }
 
       function loadPresets() {
@@ -1358,6 +1458,9 @@
           return;
         }
         vm.view = 'bg';
+        setTimeout(function () {
+          if (!destroyed) syncBgPreview();
+        }, 0);
         if (!bgLoaded) {
           bgLoaded = true;
           Promise.all([readBgSettings(), loadPresets()]).then(function (res) {
@@ -1406,6 +1509,14 @@
         if (fastAuthTimer) { clearInterval(fastAuthTimer); fastAuthTimer = 0; }
         if (qishuiTimer) { clearInterval(qishuiTimer); qishuiTimer = 0; }
         if (toastTimer) { clearTimeout(toastTimer); toastTimer = 0; }
+        if (bgSaveTimer) { clearTimeout(bgSaveTimer); bgSaveTimer = 0; }
+        bgDrag = null;
+        document.removeEventListener('pointerdown', onBgPointerDown);
+        document.removeEventListener('pointermove', onBgPointerMove);
+        document.removeEventListener('pointerup', onBgPointerUp);
+        document.removeEventListener('pointercancel', onBgPointerUp);
+        document.removeEventListener('input', onBgRangeInput);
+        document.removeEventListener('change', onBgRangeChange);
         if (typeof offBackendEvent === 'function') {
           try { offBackendEvent(); } catch (_) {}
           offBackendEvent = null;
@@ -1437,6 +1548,12 @@
           createGroup('local', '本地', '本', 'lb-p-local', false),
         ];
         document.addEventListener('click', onDocumentClick);
+        document.addEventListener('pointerdown', onBgPointerDown);
+        document.addEventListener('pointermove', onBgPointerMove);
+        document.addEventListener('pointerup', onBgPointerUp);
+        document.addEventListener('pointercancel', onBgPointerUp);
+        document.addEventListener('input', onBgRangeInput);
+        document.addEventListener('change', onBgRangeChange);
         if (typeof LB.onBackendEvent === 'function') {
           offBackendEvent = LB.onBackendEvent(function (evt) {
             if (!evt || typeof evt !== 'object') return;
