@@ -11,5 +11,5 @@ qishui-token.json
 *.key
 
 # 运行时依赖与二进制（由 GitHub Release 安装包提供，不进入 git 仓库）
-plugins/mineradio-music/node_modules/
-plugins/game-recorder-lite/bin/ffmpeg.exe
+plugins/lb-music/node_modules/
+plugins/lb-recorder/bin/ffmpeg.exe

@@ -1,7 +1,0 @@
-{
-  "version": "2.0.21",
-  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.29/LeagueBuddy-plugin-mineradio-music-2.0.21.zip",
-  "sha256": "40428ecb4e246bb7387181a5699fe269b11637c9053577a0ca3fca8088ac78e3",
-  "notes": "音乐播放器 2.0.21：修复 QQ 音乐「每日推荐」和「推荐歌单」内容重复的问题——推荐歌单去掉与每日推荐相同的“热门歌曲”来源，仅保留华语流行、经典老歌。",
-  "minAppVersion": "1.3.0"
-}

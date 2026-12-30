@@ -1,0 +1,7 @@
+{
+  "version": "1.4.0",
+  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.30/LeagueBuddy-plugin-lb-quiz-1.4.0.zip",
+  "sha256": "3bd4e0acecc8901e9950a3f49abe9745e9d15e1cc10f3877241169d59ad8b45f",
+  "notes": "英雄问答 1.4.0：插件 ID 统一为 lb-quiz，显示名改为 LB-英雄问答（界面中文名不变），功能不变。",
+  "minAppVersion": "1.3.0"
+}

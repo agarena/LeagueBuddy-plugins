@@ -1,0 +1,58 @@
+{
+  "id": "lb-music",
+  "name": "LB-音乐播放器",
+  "version": "2.1.0",
+  "apiVersion": 1,
+  "minAppVersion": "1.3.0",
+  "description": "背景视觉预设与歌词、房间横向音乐小卡与完整音乐面板，支持网易云音乐、QQ 音乐与汽水音乐",
+  "author": "LeagueBuddy",
+  "license": "GPL-3.0-only",
+  "sourceUrl": "https://github.com/agarena/LeagueBuddy-plugins/tree/main/plugins/lb-music",
+  "updateUrl": "https://raw.githubusercontent.com/agarena/LeagueBuddy-plugins/main/updates/lb-music.json",
+  "main": "main.cjs",
+  "autoStart": true,
+  "permissions": [
+    "storage",
+    "network",
+    "auth-window"
+  ],
+  "contributes": {
+    "background": {
+      "entry": "ui/light/background.html",
+      "title": "音乐视觉背景"
+    },
+    "slots": [
+      {
+        "slot": "room.profile.overview",
+        "entry": "ui/app/listen1.html?surface=widget",
+        "title": "音乐播放器",
+        "priority": 10,
+        "width": 320,
+        "height": 72
+      }
+    ],
+    "panels": [
+      {
+        "id": "player",
+        "title": "音乐播放器",
+        "entry": "ui/app/listen1.html?surface=panel",
+        "width": 720,
+        "height": 496
+      },
+      {
+        "id": "playlist",
+        "title": "播放列表",
+        "entry": "ui/app/listen1.html?surface=panel&mode=queue",
+        "width": 360,
+        "height": 400
+      },
+      {
+        "id": "fx",
+        "title": "背景预设与字幕",
+        "entry": "ui/light/panel.html",
+        "width": 1060,
+        "height": 660
+      }
+    ]
+  }
+}

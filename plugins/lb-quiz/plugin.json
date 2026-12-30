@@ -1,0 +1,54 @@
+{
+  "id": "lb-quiz",
+  "name": "LB-英雄问答",
+  "version": "1.4.0",
+  "apiVersion": 1,
+  "minAppVersion": "1.3.0",
+  "description": "房间底部小卡片合集：海克斯知识问答（从同稀有度常用强化中选出最适合英雄的一个）与出装知识问答（从该英雄常用装备中选出胜率最高的一件），每套 10 题且一套内不重复英雄，数据来自 OP.GG 海斗数据；后续可继续扩展其他问答类型",
+  "author": "LeagueBuddy",
+  "license": "MIT",
+  "sourceUrl": "https://github.com/agarena/LeagueBuddy-plugins/tree/main/plugins/lb-quiz",
+  "updateUrl": "https://raw.githubusercontent.com/agarena/LeagueBuddy-plugins/main/updates/lb-quiz.json",
+  "main": "main.cjs",
+  "autoStart": true,
+  "permissions": [
+    "network",
+    "storage"
+  ],
+  "contributes": {
+    "slots": [
+      {
+        "id": "augment",
+        "slot": "room.profile.overview",
+        "entry": "ui/augment.html",
+        "title": "海克斯知识问答",
+        "priority": 30,
+        "width": 224
+      },
+      {
+        "id": "item",
+        "slot": "room.profile.overview",
+        "entry": "ui/item.html",
+        "title": "出装知识问答",
+        "priority": 20,
+        "width": 224
+      }
+    ],
+    "panels": [
+      {
+        "id": "hero-data-augment",
+        "title": "英雄数据",
+        "entry": "ui/hero-data-augment.html",
+        "width": 760,
+        "height": 600
+      },
+      {
+        "id": "hero-data-item",
+        "title": "英雄数据",
+        "entry": "ui/hero-data-item.html",
+        "width": 760,
+        "height": 600
+      }
+    ]
+  }
+}
