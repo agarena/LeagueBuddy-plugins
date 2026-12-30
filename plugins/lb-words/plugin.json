@@ -1,0 +1,39 @@
+{
+  "id": "lb-words",
+  "name": "LB-单词卡",
+  "version": "0.3.0",
+  "apiVersion": 1,
+  "minAppVersion": "1.3.0",
+  "description": "房间底部插件区轻量单词卡：内置四级/六级/考研词库与人工例句，支持看英文选中文/看中文选英文、词典真人发音、跨词书徽章、收藏错题、艾宾浩斯复习与每日目标打卡",
+  "author": "LeagueBuddy",
+  "license": "MIT",
+  "sourceUrl": "https://github.com/agarena/LeagueBuddy-plugins/tree/main/plugins/lb-words",
+  "updateUrl": "https://raw.githubusercontent.com/agarena/LeagueBuddy-plugins/main/updates/lb-words.json",
+  "main": "main.cjs",
+  "permissions": [
+    "storage",
+    "network"
+  ],
+  "contributes": {
+    "slots": [
+      {
+        "id": "vocab",
+        "slot": "room.profile.overview",
+        "entry": "ui/widget.html",
+        "title": "单词卡",
+        "priority": 15,
+        "width": 280,
+        "height": 248
+      }
+    ],
+    "panels": [
+      {
+        "id": "word-book",
+        "title": "单词卡 · 记录与设置",
+        "entry": "ui/panel.html",
+        "width": 720,
+        "height": 560
+      }
+    ]
+  }
+}

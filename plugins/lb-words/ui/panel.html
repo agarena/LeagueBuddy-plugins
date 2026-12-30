@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>单词卡</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./panel.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <header class="topbar">
+      <div class="brand-area">
+        <button id="backBtn" class="icon-btn back-btn" type="button" title="返回学习首页" aria-label="返回学习首页" hidden>
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg>
+        </button>
+        <span id="viewTag" class="brand">今日学习</span>
+      </div>
+      <nav class="top-nav" aria-label="主要视图">
+        <button type="button" class="nav-btn is-active" data-nav="home">学习</button>
+        <button type="button" class="nav-btn" data-nav="wrong">错题 <span id="wrongCount" class="nav-count">0</span></button>
+        <button type="button" class="nav-btn" data-nav="star">收藏 <span id="starCount" class="nav-count">0</span></button>
+      </nav>
+    </header>
+    <main id="main" class="main">
+      <section id="view-home" class="view"></section>
+      <section id="view-quiz" class="view" hidden></section>
+      <section id="view-result" class="view" hidden></section>
+      <section id="view-list" class="view" hidden></section>
+    </main>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+  <script>
+    if (location.protocol !== 'file:') {
+      document.write('<script src="/__lb/sdk.js"><\/script>');
+    }
+  </script>
+  <script src="./standalone.js"></script>
+  <script src="../decks/wordbooks.js"></script>
+  <script src="./panel.js"></script>
+</body>
+</html>
