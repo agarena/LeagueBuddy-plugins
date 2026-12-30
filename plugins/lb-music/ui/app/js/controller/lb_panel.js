@@ -15,6 +15,7 @@
     lyricsEnabled: true,
     lyricsOpacity: 0.42,
     lyricsScale: 1,
+    lyricsOffsetX: 50,
     lyricsOffsetY: 58,
     showTranslation: true,
   };
@@ -56,7 +57,8 @@
     if (typeof out.lyricsEnabled !== 'boolean') out.lyricsEnabled = BG_DEFAULTS.lyricsEnabled;
     out.lyricsOpacity = clampNumber(out.lyricsOpacity, 0.15, 0.9, BG_DEFAULTS.lyricsOpacity);
     out.lyricsScale = clampNumber(out.lyricsScale, 0.75, 1.35, BG_DEFAULTS.lyricsScale);
-    out.lyricsOffsetY = clampNumber(out.lyricsOffsetY, 40, 75, BG_DEFAULTS.lyricsOffsetY);
+    out.lyricsOffsetX = clampNumber(out.lyricsOffsetX, 10, 90, BG_DEFAULTS.lyricsOffsetX);
+    out.lyricsOffsetY = clampNumber(out.lyricsOffsetY, 20, 85, BG_DEFAULTS.lyricsOffsetY);
     if (typeof out.showTranslation !== 'boolean') out.showTranslation = BG_DEFAULTS.showTranslation;
     return out;
   }
@@ -265,13 +267,6 @@
             recommended: true,
             kind: 'qq-daily',
             emptyText: '暂无每日推荐',
-          }));
-          group.playlists.push(makePlaylist({
-            listId: 'qq:recommend',
-            title: '推荐歌单',
-            recommended: true,
-            kind: 'qq-recommend',
-            emptyText: '暂无推荐歌曲',
           }));
         } else if (key === 'qishui') {
           group.playlists.push(makePlaylist({

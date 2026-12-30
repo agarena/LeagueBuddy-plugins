@@ -15,6 +15,7 @@
     lyricsEnabled: true,
     lyricsOpacity: 0.42,
     lyricsScale: 1,
+    lyricsOffsetX: 50,
     lyricsOffsetY: 58,
     showTranslation: true,
   };
@@ -598,6 +599,7 @@
       root.style.setProperty('--lyrics-opacity', String(Number(settings.lyricsOpacity) || 0));
     }
     if (lyricsRoot) {
+      lyricsRoot.style.left = (Number(settings.lyricsOffsetX) || 50) + '%';
       lyricsRoot.style.top = (Number(settings.lyricsOffsetY) || 58) + '%';
     }
   }

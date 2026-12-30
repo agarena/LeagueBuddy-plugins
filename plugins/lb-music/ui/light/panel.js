@@ -13,6 +13,7 @@
     lyricsEnabled: true,
     lyricsOpacity: 0.42,
     lyricsScale: 1,
+    lyricsOffsetX: 50,
     lyricsOffsetY: 58,
     showTranslation: true,
   };
@@ -29,7 +30,10 @@
     lyricsEnabled: document.getElementById('lyricsEnabled'),
     lyricsOpacity: document.getElementById('lyricsOpacity'),
     lyricsScale: document.getElementById('lyricsScale'),
+    lyricsOffsetX: document.getElementById('lyricsOffsetX'),
     lyricsOffsetY: document.getElementById('lyricsOffsetY'),
+    previewWrap: document.getElementById('previewWrap'),
+    previewLyrics: document.getElementById('previewLyrics'),
     showTranslation: document.getElementById('showTranslation'),
     resetBtn: document.getElementById('resetBtn'),
   };
@@ -60,11 +64,67 @@
     if (els.lyricsScale) els.lyricsScale.value = String(settings.lyricsScale);
     setValueText('lyricsScale', Number(settings.lyricsScale).toFixed(2));
 
+    if (els.lyricsOffsetX) els.lyricsOffsetX.value = String(settings.lyricsOffsetX);
+    setValueText('lyricsOffsetX', String(Math.round(Number(settings.lyricsOffsetX))));
+
     if (els.lyricsOffsetY) els.lyricsOffsetY.value = String(settings.lyricsOffsetY);
     setValueText('lyricsOffsetY', String(Math.round(Number(settings.lyricsOffsetY))));
 
     if (els.lyricsEnabled) els.lyricsEnabled.checked = !!settings.lyricsEnabled;
     if (els.showTranslation) els.showTranslation.checked = !!settings.showTranslation;
+    updatePreviewLyrics();
+  }
+
+  function updatePreviewLyrics() {
+    var el = els.previewLyrics;
+    if (!el) return;
+    el.style.left = (Number(settings.lyricsOffsetX) || 50) + '%';
+    el.style.top = (Number(settings.lyricsOffsetY) || 58) + '%';
+    el.style.opacity = String(Math.max(0.3, Math.min(1, Number(settings.lyricsOpacity) || 0.42)));
+    el.style.fontSize = Math.round(18 * (Number(settings.lyricsScale) || 1)) + 'px';
+    el.style.display = settings.lyricsEnabled ? '' : 'none';
+  }
+
+  function bindPreviewDrag() {
+    var wrap = els.previewWrap;
+    if (!wrap) return;
+    var dragging = false;
+    function applyFromEvent(evt) {
+      var rect = wrap.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      var x = ((evt.clientX - rect.left) / rect.width) * 100;
+      var y = ((evt.clientY - rect.top) / rect.height) * 100;
+      settings.lyricsOffsetX = Math.round(Math.max(10, Math.min(90, x)));
+      settings.lyricsOffsetY = Math.round(Math.max(20, Math.min(85, y)));
+      if (els.lyricsOffsetX) els.lyricsOffsetX.value = String(settings.lyricsOffsetX);
+      if (els.lyricsOffsetY) els.lyricsOffsetY.value = String(settings.lyricsOffsetY);
+      setValueText('lyricsOffsetX', String(settings.lyricsOffsetX));
+      setValueText('lyricsOffsetY', String(settings.lyricsOffsetY));
+      updatePreviewLyrics();
+    }
+    wrap.addEventListener('pointerdown', function (evt) {
+      if (evt.button !== undefined && evt.button !== 0) return;
+      dragging = true;
+      try { wrap.setPointerCapture(evt.pointerId); } catch (_) {}
+      wrap.classList.add('is-dragging');
+      applyFromEvent(evt);
+      scheduleSave();
+      evt.preventDefault();
+    });
+    wrap.addEventListener('pointermove', function (evt) {
+      if (!dragging) return;
+      applyFromEvent(evt);
+      scheduleSave();
+    });
+    function finish(evt) {
+      if (!dragging) return;
+      dragging = false;
+      try { wrap.releasePointerCapture(evt.pointerId); } catch (_) {}
+      wrap.classList.remove('is-dragging');
+      saveNow();
+    }
+    wrap.addEventListener('pointerup', finish);
+    wrap.addEventListener('pointercancel', finish);
   }
 
   function updatePresetActive() {
@@ -150,11 +210,15 @@
     });
     bindRange(els.lyricsOpacity, 'lyricsOpacity', function (v) { return Number(v).toFixed(2); }, Number);
     bindRange(els.lyricsScale, 'lyricsScale', function (v) { return Number(v).toFixed(2); }, Number);
+    bindRange(els.lyricsOffsetX, 'lyricsOffsetX', function (v) { return String(Math.round(Number(v))); }, function (v) {
+      return Math.round(Number(v));
+    });
     bindRange(els.lyricsOffsetY, 'lyricsOffsetY', function (v) { return String(Math.round(Number(v))); }, function (v) {
       return Math.round(Number(v));
     });
     bindCheck(els.lyricsEnabled, 'lyricsEnabled');
     bindCheck(els.showTranslation, 'showTranslation');
+    bindPreviewDrag();
 
     if (els.resetBtn) {
       els.resetBtn.addEventListener('click', function () {

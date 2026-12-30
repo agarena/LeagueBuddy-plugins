@@ -14,9 +14,11 @@
         <p>选择背景视觉预设并调节律动与歌词样式，改动会实时保存并同步到房间背景。</p>
       </header>
 
-      <section class="preview-wrap" aria-label="预设实时预览">
+      <section class="preview-wrap" id="previewWrap" aria-label="预设实时预览（可拖动歌词调整位置）">
         <canvas id="preview" class="preview-canvas"></canvas>
+        <div id="previewLyrics" class="preview-lyrics" aria-hidden="true">谁说站在光里的才算英雄</div>
       </section>
+      <p class="preview-hint">在预览区拖动歌词可调整房间背景大字歌词的显示位置</p>
 
       <section class="preset-section">
         <div class="section-title">预设</div>
@@ -45,8 +47,13 @@
           <span class="control-value" data-value="lyricsScale">1.00</span>
         </div>
         <div class="control-row">
+          <label class="control-label" for="lyricsOffsetX">歌词左右位置</label>
+          <input id="lyricsOffsetX" class="control-range" type="range" min="10" max="90" step="1" />
+          <span class="control-value" data-value="lyricsOffsetX">50</span>
+        </div>
+        <div class="control-row">
           <label class="control-label" for="lyricsOffsetY">歌词上下位置</label>
-          <input id="lyricsOffsetY" class="control-range" type="range" min="40" max="75" step="1" />
+          <input id="lyricsOffsetY" class="control-range" type="range" min="20" max="85" step="1" />
           <span class="control-value" data-value="lyricsOffsetY">58</span>
         </div>
         <div class="control-row control-row-toggles">

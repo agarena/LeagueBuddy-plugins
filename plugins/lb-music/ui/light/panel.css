@@ -4,9 +4,9 @@
   --panel-bg-soft: #242934;
   --panel-line: rgba(255, 255, 255, 0.08);
   --accent: #4fe3c1;
-  --ink: #e8ecf1;
-  --muted: #8b93a0;
-  --dim: #6b7380;
+  --ink: #eef2f7;
+  --muted: #b4bdca;
+  --dim: #8d97a6;
   --font: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
 }
 
@@ -44,24 +44,56 @@ html, body {
 
 .panel-head p {
   margin: 4px 0 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   line-height: 1.5;
 }
 
 .preview-wrap {
+  position: relative;
   flex: none;
-  height: 250px;
+  height: 210px;
   border: 1px solid var(--panel-line);
   border-radius: 8px;
   overflow: hidden;
   background: #090b10;
+  cursor: grab;
+  touch-action: none;
+}
+
+.preview-wrap.is-dragging {
+  cursor: grabbing;
 }
 
 .preview-canvas {
   display: block;
   width: 100%;
   height: 100%;
+  pointer-events: none;
+}
+
+.preview-lyrics {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  transform: translate(-50%, -50%);
+  max-width: 86%;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: rgba(236, 245, 244, 0.96);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.6), 0 1px 3px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  user-select: none;
+}
+
+.preview-hint {
+  margin: -4px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
 }
 
 .section-title {
@@ -114,7 +146,7 @@ html, body {
 }
 
 .preset-desc {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   line-height: 1.4;
 }
@@ -134,7 +166,7 @@ html, body {
 }
 
 .control-label {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink);
   white-space: nowrap;
 }
@@ -147,7 +179,7 @@ html, body {
 }
 
 .control-value {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -162,7 +194,7 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink);
   cursor: pointer;
   user-select: none;

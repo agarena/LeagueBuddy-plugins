@@ -1,7 +1,7 @@
 {
-  "version": "2.1.3",
-  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.30/LeagueBuddy-plugin-lb-music-2.1.3.zip",
-  "sha256": "6d014ef74aa0eebe927f254ead7951bcddd271226b15e54f916832eb70bd5b5a",
-  "notes": "音乐播放器 2.1.3：内置《孤勇者》音频与歌词统一换成同源官方 4:16 版并自动替换旧数据；播放列表首次打开即恢复上次队列；保留 2.1.2 的 MV 背景修复。",
+  "version": "2.1.4",
+  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.30/LeagueBuddy-plugin-lb-music-2.1.4.zip",
+  "sha256": "67b1d986d2ff89752c6a63e40b17a86b8cd7b04c56814e248595b67a9d6cad99",
+  "notes": "音乐播放器 2.1.4：QQ 音乐只保留每日推荐；提升展开面板字体清晰度；背景大字歌词支持在设置面板预览区拖动与左右/上下位置调节。",
   "minAppVersion": "1.3.0"
 }

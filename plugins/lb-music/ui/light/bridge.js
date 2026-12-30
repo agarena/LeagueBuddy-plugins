@@ -20,6 +20,7 @@
     lyricsEnabled: true,
     lyricsOpacity: 0.42,
     lyricsScale: 1,
+    lyricsOffsetX: 50,
     lyricsOffsetY: 58,
     showTranslation: true,
   };
@@ -55,7 +56,8 @@
     if (typeof raw.lyricsEnabled === 'boolean') out.lyricsEnabled = raw.lyricsEnabled;
     out.lyricsOpacity = clampNumber(raw.lyricsOpacity, 0.15, 0.9, DEFAULTS.lyricsOpacity);
     out.lyricsScale = clampNumber(raw.lyricsScale, 0.75, 1.35, DEFAULTS.lyricsScale);
-    out.lyricsOffsetY = clampNumber(raw.lyricsOffsetY, 40, 75, DEFAULTS.lyricsOffsetY);
+    out.lyricsOffsetX = clampNumber(raw.lyricsOffsetX, 10, 90, DEFAULTS.lyricsOffsetX);
+    out.lyricsOffsetY = clampNumber(raw.lyricsOffsetY, 20, 85, DEFAULTS.lyricsOffsetY);
     if (typeof raw.showTranslation === 'boolean') out.showTranslation = raw.showTranslation;
     return out;
   }

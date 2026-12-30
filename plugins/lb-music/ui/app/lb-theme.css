@@ -912,8 +912,8 @@ html[data-lb-surface="panel"] .lb-panel-root {
   color: #e8edf5;
   font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC',
     'Noto Sans SC', 'Segoe UI', sans-serif;
-  font-size: 10.4px;
-  line-height: normal;
+  font-size: 12px;
+  line-height: 1.35;
   text-align: left;
 }
 
@@ -1009,14 +1009,14 @@ html[data-lb-surface="panel"] .lb-panel-shell[ng-cloak] {
 }
 
 .lb-platform-name {
-  font-size: 10.4px;
+  font-size: 12px;
   font-weight: 600;
-  color: #e8edf5;
+  color: #eef2f7;
 }
 
 .lb-platform-count {
-  font-size: 8.8px;
-  color: #6b7688;
+  font-size: 10.5px;
+  color: #9aa6b6;
 }
 
 .lb-platform-path {
@@ -1095,8 +1095,8 @@ html[data-lb-surface="panel"] .lb-panel-shell[ng-cloak] {
 }
 
 .lb-playlist-name {
-  font-size: 10px;
-  color: #d7deea;
+  font-size: 11.5px;
+  color: #e3e9f3;
 }
 
 .lb-playlist.lb-active .lb-playlist-name {
@@ -1113,18 +1113,18 @@ html[data-lb-surface="panel"] .lb-panel-shell[ng-cloak] {
 }
 
 .lb-rec-tag {
-  font-size: 8px;
+  font-size: 9.5px;
   line-height: 12px;
   padding: 0 4px;
   border-radius: 3.2px;
   background: rgba(255, 255, 255, 0.06);
-  color: #6b7688;
+  color: #a0abba;
   border: 0.8px solid rgba(255, 255, 255, 0.09);
   margin-left: 1.6px;
 }
 
 .lb-playing-tag {
-  font-size: 8px;
+  font-size: 9.5px;
   line-height: 12.8px;
   padding: 0 4.8px;
   border-radius: 799.2px;
@@ -1134,8 +1134,8 @@ html[data-lb-surface="panel"] .lb-panel-shell[ng-cloak] {
 }
 
 .lb-playlist-path {
-  font-size: 8.8px;
-  color: #6b7688;
+  font-size: 10px;
+  color: #9aa6b6;
   margin-left: 1.6px;
   word-break: break-all;
   overflow-wrap: anywhere;
@@ -1146,8 +1146,8 @@ html[data-lb-surface="panel"] .lb-panel-shell[ng-cloak] {
 }
 
 .lb-empty-hint {
-  font-size: 9.2px;
-  color: #6b7688;
+  font-size: 10.5px;
+  color: #9aa6b6;
   padding: 3.2px 6.4px 4.8px;
 }
 
@@ -1159,8 +1159,8 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-empty-hint {
   margin: 0;
   padding: 3.2px 6.4px 4.8px;
   text-align: left;
-  font-size: 9.2px;
-  color: #6b7688;
+  font-size: 10.5px;
+  color: #9aa6b6;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -1178,8 +1178,8 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
   gap: 6.4px;
   padding: 4px 6.4px;
   border-radius: 4px;
-  font-size: 9.6px;
-  color: #93a0b3;
+  font-size: 11.5px;
+  color: #c3ccd9;
   cursor: pointer;
 }
 
@@ -1229,8 +1229,8 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
 .lb-song-index {
   width: 14.4px;
   text-align: right;
-  color: #6b7688;
-  font-size: 8.8px;
+  color: #8f9aab;
+  font-size: 10px;
   flex: 0 0 14.4px;
 }
 
@@ -1288,7 +1288,7 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
 }
 
 .lb-song-artist {
-  color: #6b7688;
+  color: #aab5c4;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1337,17 +1337,17 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
 }
 
 .lb-now-title {
-  font-size: 10.4px;
+  font-size: 12px;
   font-weight: 600;
-  color: #e8edf5;
+  color: #eef2f7;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .lb-now-artist {
-  font-size: 9.2px;
-  color: #93a0b3;
+  font-size: 10.5px;
+  color: #b4bdca;
   margin-top: 1.6px;
   white-space: nowrap;
   overflow: hidden;
@@ -1398,8 +1398,8 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
   border-radius: 5.6px;
   border: 0.8px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.035);
-  color: #cfd8e6;
-  font-size: 10px;
+  color: #d7e0ec;
+  font-size: 11.5px;
   display: inline-flex;
   align-items: center;
   gap: 4.8px;
@@ -1438,8 +1438,8 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
 }
 
 .lb-login-pop-head {
-  font-size: 8.8px;
-  color: #6b7688;
+  font-size: 10px;
+  color: #9aa6b6;
   padding: 4px 6.4px 4.8px;
 }
 
@@ -1465,7 +1465,7 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
 }
 
 .lb-login-pop-name {
-  font-size: 10px;
+  font-size: 11.5px;
   color: #e8edf5;
 }
 
@@ -1474,7 +1474,7 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 8.8px;
+  font-size: 10px;
 }
 
 .lb-login-pop-status.lb-on {
@@ -1512,7 +1512,7 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
   max-width: 70%;
   padding: 5.6px 11.2px;
   border-radius: 5.6px;
-  font-size: 9.6px;
+  font-size: 11px;
   line-height: 1.4;
   background: #232833;
   border: 0.8px solid rgba(255, 255, 255, 0.14);
@@ -1538,7 +1538,7 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
   display: flex;
   align-items: center;
   gap: 6.4px;
-  font-size: 10.4px;
+  font-size: 12px;
   font-weight: 600;
   color: #e8edf5;
   padding: 1.6px 3.2px 8px;
@@ -1596,7 +1596,7 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
 }
 
 .lb-preset-name {
-  font-size: 10px;
+  font-size: 11.5px;
   font-weight: 600;
   color: #e8edf5;
   display: flex;
@@ -1605,7 +1605,7 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
 }
 
 .lb-preset-badge {
-  font-size: 8px;
+  font-size: 9.5px;
   padding: 0 4px;
   line-height: 12.8px;
   border-radius: 799.2px;
@@ -1614,8 +1614,8 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
 }
 
 .lb-preset-desc {
-  font-size: 8.8px;
-  color: #6b7688;
+  font-size: 10.5px;
+  color: #aab5c4;
   margin-top: 3.2px;
   line-height: 1.5;
 }
@@ -1633,13 +1633,13 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
 }
 
 .lb-toggle-label {
-  font-size: 10px;
+  font-size: 11.5px;
   color: #e8edf5;
 }
 
 .lb-toggle-sub {
-  font-size: 8.8px;
-  color: #6b7688;
+  font-size: 10.5px;
+  color: #aab5c4;
   margin-top: 1.6px;
 }
 
@@ -1684,8 +1684,8 @@ html[data-lb-surface="panel"] .lb-panel-root .lb-group-empty {
   border: 0.8px dashed rgba(255, 255, 255, 0.16);
   border-radius: 6.4px;
   background: rgba(255, 255, 255, 0.018);
-  color: #b9c3d3;
-  font-size: 10.4px;
+  color: #cbd5e1;
+  font-size: 12px;
   text-align: center;
   cursor: pointer;
   transition: border-color 0.15s, background-color 0.15s, color 0.15s;
@@ -1738,15 +1738,15 @@ html[data-lb-surface="panel"] .lb-panel-root.lb-queue-root {
 }
 
 .lb-queue-title {
-  font-size: 10.4px;
+  font-size: 12px;
   font-weight: 600;
   color: #e8edf5;
 }
 
 .lb-queue-count {
   margin-left: auto;
-  font-size: 8.8px;
-  color: #6b7688;
+  font-size: 10.5px;
+  color: #9aa6b6;
 }
 
 .lb-queue-list {
@@ -1771,8 +1771,8 @@ html[data-lb-surface="panel"] .lb-panel-root.lb-queue-root {
   gap: 6.4px;
   padding: 4.8px 6.4px;
   border-radius: 4px;
-  font-size: 9.6px;
-  color: #93a0b3;
+  font-size: 11.5px;
+  color: #c3ccd9;
 }
 
 .lb-queue-row.lb-current {
@@ -1783,8 +1783,8 @@ html[data-lb-surface="panel"] .lb-panel-root.lb-queue-root {
 .lb-queue-index {
   width: 14.4px;
   text-align: right;
-  color: #6b7688;
-  font-size: 8.8px;
+  color: #8f9aab;
+  font-size: 10px;
   flex: 0 0 14.4px;
 }
 
@@ -1801,7 +1801,7 @@ html[data-lb-surface="panel"] .lb-panel-root.lb-queue-root {
 }
 
 .lb-queue-artist {
-  color: #6b7688;
+  color: #aab5c4;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
