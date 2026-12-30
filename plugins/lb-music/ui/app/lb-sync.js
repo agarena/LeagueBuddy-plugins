@@ -852,9 +852,50 @@
     }
   }
 
+  function savedQueueState() {
+    try {
+      var raw = localStorage.getObject('current-playing');
+      if (!Array.isArray(raw) || !raw.length) return null;
+      var queue = raw.map(trackToBackend).filter(Boolean);
+      if (!queue.length) return null;
+      var settings = localStorage.getObject('player-settings') || {};
+      var idx = 0;
+      if (settings.nowplaying_track_id !== undefined && settings.nowplaying_track_id !== null) {
+        for (var i = 0; i < queue.length; i += 1) {
+          if (String(queue[i].id) === String(settings.nowplaying_track_id)) { idx = i; break; }
+        }
+      }
+      var playmode = Number(settings.playmode);
+      var playMode = playmode === 2 ? 'single' : (playmode === 1 ? 'shuffle' : 'list');
+      var volume = Number(settings.volume);
+      return {
+        track: queue[idx],
+        isPlaying: false,
+        positionMs: 0,
+        durationMs: Number(queue[idx] && queue[idx].duration) || 0,
+        queue: queue,
+        queueIndex: idx,
+        playMode: playMode,
+        volume: isFinite(volume) ? Math.max(0, Math.min(1, volume / 100)) : 0.8,
+        muted: false,
+        updatedAt: Date.now(),
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
   function claimCurrent() {
     if (queueMode) {
       return safeApi('/api/player/state').then(function (state) {
+        var hasQueue = !!(state && Array.isArray(state.queue) && state.queue.length);
+        if (!hasQueue) {
+          var saved = savedQueueState();
+          if (saved) {
+            try { applyRemoteState(saved, { resumeAudio: false }); } catch (_) {}
+            return;
+          }
+        }
         if (state) {
           try { applyRemoteState(state, { resumeAudio: false }); } catch (_) {}
         }
@@ -1100,6 +1141,10 @@
       if (!started) return;
       if (queueMode) {
         safeApi('/api/player/state').then(function (state) {
+          var hasQueue = !!(state && Array.isArray(state.queue) && state.queue.length);
+          if (!hasQueue && remoteMirror && remoteMirror.state && Array.isArray(remoteMirror.state.queue) && remoteMirror.state.queue.length) {
+            return;
+          }
           if (state) {
             try { applyRemoteState(state, { resumeAudio: false }); } catch (_) {}
           }

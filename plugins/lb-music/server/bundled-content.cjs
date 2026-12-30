@@ -24,14 +24,25 @@ const SUPPLEMENT_FILES = [
   { kind: 'local-music', dir: '联盟音乐', file: '生来惹火 - K／DA.lrc' },
 ];
 
-// 2.1.2 修正《孤勇者》内置歌词时间轴（对齐 4:33 音频，整体后移 16.6 秒）。
-// 仅当用户数据里的歌词仍是旧版内容时才覆盖，用户自行改过的不动。
-const LRC_REFRESH = [
+// 2.1.3 起《孤勇者》内置音频与歌词统一换成酷狗音乐 4:16 官方版（同源对齐）；
+// 仅当用户数据里的文件仍是历史内置版本时才覆盖，用户自行改过的不动。
+const BUNDLED_REFRESH = [
+  {
+    kind: 'local-music',
+    dir: '联盟音乐',
+    file: '孤勇者 - 陈奕迅.mp3',
+    oldSha256s: [
+      '7493a45af9976033d188e91bcbd21189ca39606d2fd5471009c1545b9181d065',
+    ],
+  },
   {
     kind: 'local-music',
     dir: '联盟音乐',
     file: '孤勇者 - 陈奕迅.lrc',
-    oldSha256: '8bb1aef98e000b26bbbde4dad6d59bbce83b2e36284eddc07b60ca0a85ad5924',
+    oldSha256s: [
+      '8bb1aef98e000b26bbbde4dad6d59bbce83b2e36284eddc07b60ca0a85ad5924',
+      '7e4d866ce056a096a27ed75a2e60e2c3d17ab0db640435c882f30a1edcfdbcb4',
+    ],
   },
 ];
 
@@ -164,12 +175,12 @@ function seedBundledContent() {
       // 复制失败不写标记，下次启动重试
     }
   }
-  for (const item of LRC_REFRESH) {
+  for (const item of BUNDLED_REFRESH) {
     const kindDef = KINDS.find((k) => k.name === item.kind);
     if (!kindDef) continue;
     const destFile = path.join(kindDef.dest(), item.dir, item.file);
     if (!fs.existsSync(destFile)) continue;
-    if (sha256File(destFile) !== item.oldSha256) continue;
+    if (!item.oldSha256s.includes(sha256File(destFile))) continue;
     const srcFile = path.join(bundledRoot, item.kind, item.dir, item.file);
     if (!fs.existsSync(srcFile)) continue;
     try {
