@@ -6,7 +6,7 @@ LeagueBuddy 独立插件：把**海克斯知识问答**与**出装知识问答**
 - **出装知识问答（slot id: `item`）**：给出一个英雄，从 4 件该英雄常用成装中选出胜率最高、领先最明显的一件；同样每套 10 题、一套内不重复英雄、作答后显示各选项胜率 / 选用率，答对自动切题、答错手动继续与本套总结。
 - 两张卡片作答前选项行只保留图标 + 名称，作答后才追加一行紧凑统计小字（正确项标「推荐」、答错所选项标「已选」）；选中 / 正确 / 错误用低调的边框与底色区分；累计统计（`total / correct / streak / bestStreak`）跨套继续累计。
 
-- 插件 id：`lb-quiz`（与文件夹名一致）· 版本 `1.4.0` · `apiVersion: 1` · `minAppVersion: 1.4.0` · 许可证 MIT
+- 插件 id：`lb-quiz`（与文件夹名一致）· 版本 `1.4.0` · `apiVersion: 1` · `minAppVersion: 1.3.0` · 许可证 MIT
 - 权限：`network`（后端请求 OP.GG 公共接口并代理图片）、`storage`（海克斯答题统计写在 `<data>/quiz-stats.json`；不调用宿主 storage API）
 - 不修改主程序；所有运行时数据只写宿主注入的 `<data>/` 与 `<cache>/`，不写插件代码目录或插件目录之外。
 
@@ -16,7 +16,7 @@ LeagueBuddy 独立插件：把**海克斯知识问答**与**出装知识问答**
 - 更新源（`updateUrl`）：https://raw.githubusercontent.com/agarena/LeagueBuddy-plugins/main/updates/lb-quiz.json
 - 当前版本：`1.4.0`
 - 发布包：`LeagueBuddy-plugin-lb-quiz-1.4.0.zip`（zip 根目录 `lb-quiz/`，上传到 GitHub Release 资产，不进 git 仓库）
-- 发布规则：每次升级必须先递增 `plugin.json` 的 `version`（semver，例如 `1.4.0` → `1.3.1`），随后自动发布到 GitHub：打包干净 zip（排除 `data/`、`cache/`、`.workbuddy/`、`scripts/`、`tests/`、`fixtures/`、临时/个人文件与凭证；保留 `LICENSE`、`README.md`、`assets/`、`main.cjs`、`plugin.json`、`server/`、`ui/`）→ 上传 GitHub Release 资产 → 计算 SHA-256 并更新仓库 `updates/lb-quiz.json`（`version`/`zipUrl`/`sha256`/`notes`/`minAppVersion`）→ commit/push → 验证 raw JSON 与 zip 下载 sha256 一致；不得只改本地不发布。
+- 发布规则：每次升级必须先递增 `plugin.json` 的 `version`（semver，例如 `1.4.0` → `1.4.1`），随后自动发布到 GitHub：打包干净 zip（排除 `data/`、`cache/`、`.workbuddy/`、`scripts/`、`tests/`、`fixtures/`、临时/个人文件与凭证；保留 `LICENSE`、`README.md`、`assets/`、`main.cjs`、`plugin.json`、`server/`、`ui/`）→ 上传 GitHub Release 资产 → 计算 SHA-256 并更新仓库 `updates/lb-quiz.json`（`version`/`zipUrl`/`sha256`/`notes`/`minAppVersion`）→ commit/push → 验证 raw JSON 与 zip 下载 sha256 一致；不得只改本地不发布。
 
 ## 目录结构
 
