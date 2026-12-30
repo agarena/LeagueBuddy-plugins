@@ -557,7 +557,8 @@ function createService(options = {}) {
     let target = clipsDir
     if (id) {
       const clip = storage.getClip(String(id))
-      if (clip && safeFileInside(clipsDir, clip.filePath)) target = clip.filePath
+      const resolved = clip ? storage.resolveClipPath(clip) : null
+      if (resolved) target = resolved
     }
     // /select, 与路径必须分成两个参数：Node 在 Windows 上会对含空格的第二个参数自动加引号。
     // 若拼成单个 `/select,"<path>"` 并自带引号，Node 会二次转义其中的引号，explorer 解析失败后
@@ -596,7 +597,7 @@ function createService(options = {}) {
     const clipId = String(id || '').trim()
     const clip = clipId ? storage.getClip(clipId) : null
     if (!clip) return Promise.reject(errorWithCode(`片段不存在：${clipId || '(空)'}`, 'CLIP_NOT_FOUND'))
-    const safePath = safeFileInside(clipsDir, clip.filePath)
+    const safePath = storage.resolveClipPath(clip)
     if (!safePath || path.extname(safePath).toLowerCase() !== '.mp4' || !fs.existsSync(safePath)) {
       return Promise.reject(errorWithCode('成片文件不存在或不在允许的目录内', 'CLIP_FILE_INVALID'))
     }
@@ -812,7 +813,7 @@ function createService(options = {}) {
 
   function streamClip(req, res, id) {
     const clip = storage.getClip(String(id || ''))
-    const safePath = clip ? safeFileInside(clipsDir, clip.filePath) : null
+    const safePath = clip ? storage.resolveClipPath(clip) : null
     if (!safePath || !fs.existsSync(safePath)) {
       sendJson(res, 404, { ok: false, error: { code: 'CLIP_NOT_FOUND', message: '片段不存在' } })
       return

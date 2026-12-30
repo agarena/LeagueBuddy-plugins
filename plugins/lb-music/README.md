@@ -12,8 +12,8 @@ LeagueBuddy 音乐插件：把原版 **Mineradio** 精简后整体植入插件�
 
 - GitHub 源码目录：https://github.com/agarena/LeagueBuddy-plugins/tree/main/plugins/lb-music
 - 更新源（`updateUrl`）：https://raw.githubusercontent.com/agarena/LeagueBuddy-plugins/main/updates/lb-music.json
-- 当前版本：`2.1.0`
-- 发布包：`LeagueBuddy-plugin-lb-music-2.1.0.zip`（zip 根目录 `lb-music/`，上传到 GitHub Release 资产，不进 git 仓库）
+- 当前版本：`2.1.1`
+- 发布包：`LeagueBuddy-plugin-lb-music-2.1.1.zip`（zip 根目录 `lb-music/`，上传到 GitHub Release 资产，不进 git 仓库）
 - 发布规则：每次升级必须先递增 `plugin.json` 的 `version`（semver，例如 `2.0.11` → `2.0.12`），随后自动发布到 GitHub：打包干净 zip（排除 `data/`、`cache/`、`.workbuddy/`、`scripts/`、`tests/`、`fixtures/`、临时/个人文件与凭证；保留 `LICENSE`、`NOTICE.md`、`assets/`、`main.cjs`、`plugin.json`、`server/`、`ui/` 及运行时 `node_modules/`）→ 上传 GitHub Release 资产 → 计算 SHA-256 并更新仓库 `updates/lb-music.json`（`version`/`zipUrl`/`sha256`/`notes`/`minAppVersion`）→ commit/push → 验证 raw JSON 与 zip 下载 sha256 一致；不得只改本地不发布。
 - 说明：运行时依赖 `node_modules/` 只进 Release 安装包 zip，不提交到 git 仓库（见仓库 `.gitignore` 与 `NOTICE.md`）。
 

@@ -40,12 +40,23 @@ function createStorage(options = {}) {
     atomicWriteJson(indexFile, { clips: index.clips || [] })
   }
 
+  // 索引里的 filePath 可能是旧目录的绝对路径；目录迁移后按文件名回落到当前 clipsDir 内解析
+  function resolveClipPath(clip) {
+    if (!clip) return null
+    const direct = clip.filePath ? safeFileInside(clipsDir, clip.filePath) : null
+    if (direct && fs.existsSync(direct)) return direct
+    const name = path.basename(String(clip.filePath || clip.fileName || ''))
+    if (!name) return null
+    const alt = safeFileInside(clipsDir, path.join(clipsDir, name))
+    return alt && fs.existsSync(alt) ? alt : null
+  }
+
   function listClips() {
     const index = readIndex()
     const valid = []
     let changed = false
     for (const c of index.clips) {
-      if (c && c.id && typeof c.filePath === 'string' && safeFileInside(clipsDir, c.filePath) && fs.existsSync(c.filePath)) {
+      if (c && c.id && resolveClipPath(c)) {
         valid.push(c)
       } else {
         changed = true
@@ -69,7 +80,7 @@ function createStorage(options = {}) {
   }
 
   function deleteClipFiles(clip) {
-    const safePath = safeFileInside(clipsDir, clip.filePath)
+    const safePath = resolveClipPath(clip) || safeFileInside(clipsDir, clip.filePath)
     if (safePath) {
       try { fs.rmSync(safePath, { force: true }) } catch (_) {}
     }
@@ -83,7 +94,7 @@ function createStorage(options = {}) {
     let total = 0
     const sized = index.clips.map((c) => {
       let size = Number(c.size) || 0
-      try { size = fs.statSync(c.filePath).size } catch (_) { size = 0 }
+      try { size = fs.statSync(resolveClipPath(c) || c.filePath).size } catch (_) { size = 0 }
       total += size
       return { clip: c, size }
     })
@@ -147,11 +158,13 @@ function createStorage(options = {}) {
     const index = readIndex()
     const keep = new Set()
     for (const c of index.clips) {
-      const safe = safeFileInside(clipsDir, c.filePath)
+      const safe = resolveClipPath(c)
       if (safe) keep.add(path.basename(safe).toLowerCase())
       const sidecar = sidecarPathFor(c)
       if (sidecar) keep.add(path.basename(sidecar).toLowerCase())
     }
+    // 索引非空但全部无法解析时，宁可不清孤儿也不误删成片（防止目录迁移/路径失效导致清空）
+    if (index.clips.length > 0 && keep.size === 0) return 0
     let removed = 0
     try {
       for (const name of fs.readdirSync(clipsDir)) {
@@ -195,6 +208,7 @@ function createStorage(options = {}) {
     patchClip,
     replaceClips,
     sidecarPathFor,
+    resolveClipPath,
     cleanOrphanFiles,
     removeClip,
     loadChildren,

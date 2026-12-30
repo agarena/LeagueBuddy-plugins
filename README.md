@@ -11,8 +11,8 @@
 | 插件 ID | 显示名 | 版本 | 许可证 | 源码目录 | 说明 |
 | --- | --- | --- | --- | --- | --- |
 | `lb-quiz` | LB-英雄问答 | 1.4.0 | MIT | [`plugins/lb-quiz/`](plugins/lb-quiz/) | 房间底部小卡片：海克斯知识问答与出装知识问答，数据来自 OP.GG 海斗数据 |
-| `lb-music` | LB-音乐播放器 | 2.1.0 | GPL-3.0-only | [`plugins/lb-music/`](plugins/lb-music/) | 背景视觉预设与歌词、本地 MV 播放、房间音乐小卡与完整音乐面板，支持网易云音乐、QQ 音乐、汽水音乐、本地歌单、播放缓存与下载 |
-| `lb-recorder` | LB-游戏录制 | 1.3.0 | GPL-3.0-only | [`plugins/lb-recorder/`](plugins/lb-recorder/) | 后台 90 秒环形缓冲录屏与系统声音采集，五杀/阵亡/抢龙自动切片，自带 FFmpeg 与录音器 |
+| `lb-music` | LB-音乐播放器 | 2.1.1 | GPL-3.0-only | [`plugins/lb-music/`](plugins/lb-music/) | 背景视觉预设与歌词、本地 MV 播放、房间音乐小卡与完整音乐面板，支持网易云音乐、QQ 音乐、汽水音乐、本地歌单、播放缓存与下载 |
+| `lb-recorder` | LB-游戏录制 | 1.3.1 | GPL-3.0-only | [`plugins/lb-recorder/`](plugins/lb-recorder/) | 后台 90 秒环形缓冲录屏与系统声音采集，五杀/阵亡/抢龙自动切片，自带 FFmpeg 与录音器 |
 
 ## 安装方法
 
@@ -20,8 +20,8 @@
 
 1. 打开 [Releases](https://github.com/agarena/LeagueBuddy-plugins/releases) 页面，下载需要的插件压缩包：
    - `LeagueBuddy-plugin-lb-quiz-1.4.0.zip`
-   - `LeagueBuddy-plugin-lb-music-2.1.0.zip`
-   - `LeagueBuddy-plugin-lb-recorder-1.3.0.zip`
+   - `LeagueBuddy-plugin-lb-music-2.1.1.zip`
+   - `LeagueBuddy-plugin-lb-recorder-1.3.1.zip`
 2. 打开 LeagueBuddy 宿主，进入 **设置 → 插件 → 从 ZIP 安装**，选择下载的 zip 压缩包。
 3. 插件压缩包根目录为对应插件 ID 文件夹（内含 `plugin.json`），宿主安装器可直接识别。
 
@@ -45,7 +45,7 @@
   "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.30/LeagueBuddy-plugin-lb-quiz-1.4.0.zip",
   "sha256": "<zip 的 SHA-256，64 位小写十六进制>",
   "notes": "更新说明",
-  "minAppVersion": "1.3.0"
+  "minAppVersion": "1.3.1"
 }
 ```
 
@@ -62,8 +62,8 @@
 | 资产文件 | 说明 |
 | --- | --- |
 | `LeagueBuddy-plugin-lb-quiz-1.4.0.zip` | LB-英雄问答 1.4.0 完整安装包 |
-| `LeagueBuddy-plugin-lb-music-2.1.0.zip` | LB-音乐播放器 2.1.0 完整安装包（含运行时 `node_modules`） |
-| `LeagueBuddy-plugin-lb-recorder-1.3.0.zip` | LB-游戏录制 1.3.0 完整安装包（含运行时 `bin/ffmpeg.exe` 与 `bin/audiocap.exe`） |
+| `LeagueBuddy-plugin-lb-music-2.1.1.zip` | LB-音乐播放器 2.1.1 完整安装包（含运行时 `node_modules`） |
+| `LeagueBuddy-plugin-lb-recorder-1.3.1.zip` | LB-游戏录制 1.3.1 完整安装包（含运行时 `bin/ffmpeg.exe` 与 `bin/audiocap.exe`） |
 
 说明：
 

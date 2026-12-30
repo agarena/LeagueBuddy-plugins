@@ -1,7 +1,7 @@
 {
   "id": "lb-recorder",
   "name": "LB-游戏录制",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "gfxcapture/ddagrab + FFmpeg 硬件编码、带系统声音同步的 90 秒环形缓冲，五杀/阵亡/抢龙三类独立自动切片规则",
   "author": "LeagueBuddy",
   "license": "GPL-3.0-only",

@@ -109,8 +109,13 @@ function ensureDir(dir) {
 function writeFileAtomic(file, content) {
   ensureDir(path.dirname(file));
   const tmp = file + '.tmp-' + process.pid + '-' + Date.now();
-  fs.writeFileSync(tmp, content, 'utf8');
-  fs.renameSync(tmp, file);
+  try {
+    fs.writeFileSync(tmp, content, 'utf8');
+    fs.renameSync(tmp, file);
+  } catch (err) {
+    try { fs.rmSync(tmp, { force: true }); } catch (_) {}
+    throw err;
+  }
 }
 
 function readTextFile(file) {

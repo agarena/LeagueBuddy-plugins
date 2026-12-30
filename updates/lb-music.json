@@ -1,7 +1,7 @@
 {
-  "version": "2.1.0",
-  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.30/LeagueBuddy-plugin-lb-music-2.1.0.zip",
-  "sha256": "e578b8c6e832e2512d11ba2a8b282f557a3de5c4768f7625de4cfe6499708adb",
-  "notes": "音乐播放器 2.1.0：插件 ID 统一为 lb-music，显示名改为 LB-音乐播放器（界面中文名不变），功能不变。",
+  "version": "2.1.1",
+  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.30/LeagueBuddy-plugin-lb-music-2.1.1.zip",
+  "sha256": "f62c9150c79b348b1b3ad0f77a173d5c9216149aa5f1595f3fa742dd335333b5",
+  "notes": "音乐播放器 2.1.1：修复原子写失败时残留 .tmp 文件的问题；插件 ID 统一为 lb-music，显示名改为 LB-音乐播放器。",
   "minAppVersion": "1.3.0"
 }

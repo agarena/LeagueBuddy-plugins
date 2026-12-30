@@ -8,8 +8,8 @@ LeagueBuddy 的自包含录屏切片插件：**不用 OBS、不用虚拟声卡�
 
 - GitHub 源码目录：https://github.com/agarena/LeagueBuddy-plugins/tree/main/plugins/lb-recorder
 - 更新源（`updateUrl`）：https://raw.githubusercontent.com/agarena/LeagueBuddy-plugins/main/updates/lb-recorder.json
-- 当前版本：`1.3.0`
-- 发布包：`LeagueBuddy-plugin-lb-recorder-1.3.0.zip`（zip 根目录 `lb-recorder/`，上传到 GitHub Release 资产，不进 git 仓库）
+- 当前版本：`1.3.1`
+- 发布包：`LeagueBuddy-plugin-lb-recorder-1.3.1.zip`（zip 根目录 `lb-recorder/`，上传到 GitHub Release 资产，不进 git 仓库）
 - 发布规则：每次升级必须先递增 `plugin.json` 的 `version`（semver，例如 `1.2.1` → `1.2.2`），随后自动发布到 GitHub：打包干净 zip（排除 `data/`、`cache/`、`fixtures/`、`.workbuddy/`、`scripts/`、`tests/`、临时/个人文件与凭证；保留 `LICENSE`、`README.md`、`licenses/`、`main.cjs`、`plugin.json`、`server/`、`ui/`、`tools/` 及运行时 `bin/ffmpeg.exe`、`bin/audiocap.exe`）→ 上传 GitHub Release 资产 → 计算 SHA-256 并更新仓库 `updates/lb-recorder.json`（`version`/`zipUrl`/`sha256`/`notes`/`minAppVersion`）→ commit/push → 验证 raw JSON 与 zip 下载 sha256 一致；不得只改本地不发布。
 - 说明：`bin/ffmpeg.exe`（约 167MB）只进 Release 安装包 zip，不提交到 git 仓库（见仓库 `.gitignore`）；`bin/audiocap.exe`、`bin/ffmpeg-SOURCE.txt`、`bin/LICENSE.txt` 随源码进仓库。
 
@@ -33,7 +33,7 @@ LeagueBuddy 的自包含录屏切片插件：**不用 OBS、不用虚拟声卡�
 3. 装好后有两处界面可用（后端 `autoStart: true` 会自动拉起）：
    - **组队房间底部的插件卡片区**：和音乐播放器、英雄问答等插件卡片并排显示「游戏录制」小卡片，能直接开关录制、开关规则、点文件名在文件管理器中定位成片。
    - **顶栏「录制」页签**：完整功能页，用来调前后秒数、规则范围、在线预览播放等详细设置。
-4. 如果之前已经装过旧版：再执行一次「设置 → 插件 → 从文件夹安装」选同一目录即可升级到 **1.3.0**（宿主升级会保留 `data/`、`cache/` 和卡片位置；规则配置会自动收敛为当前的「五杀、阵亡、抢龙」三条，旧的已移除规则开关不会残留）。覆盖安装后记得在「设置 → 插件」里把本插件关掉再打开一次（或重启 LeagueBuddy），让后台进程加载新代码。
+4. 如果之前已经装过旧版：再执行一次「设置 → 插件 → 从文件夹安装」选同一目录即可升级到 **1.3.1**（宿主升级会保留 `data/`、`cache/` 和卡片位置；规则配置会自动收敛为当前的「五杀、阵亡、抢龙」三条，旧的已移除规则开关不会残留）。覆盖安装后记得在「设置 → 插件」里把本插件关掉再打开一次（或重启 LeagueBuddy），让后台进程加载新代码。
 5. 想卸载：在宿主的插件管理里卸载即可；卸载前先把想要的 MP4 从 `data/clips/` 拷走（或在「录制」页点「所在位置」找到文件）。
 
 > 小提示：本源码目录里已经留了一段约 36 秒的实测桌面样片，方便你直接双击试听试看：
