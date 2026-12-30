@@ -6,7 +6,7 @@
 
 - **Mineradio** — 作者 XxHuberrr，许可证 `GPL-3.0-only`
   - 源码地址：https://github.com/XxHuberrr/Mineradio
-  - 本地代码来源：`D:\projects\tools\LeagueBuddy-plugins\lb-music\Mineradio`
+  - 本地代码来源：开发目录内的 `Mineradio` 上游代码（不随插件发布）
   - 本插件将 Mineradio 精简后整体植入 LeagueBuddy 插件：
     - `server/mineradio-core.cjs`：裁剪自原版 `server.js`，保留网易云音乐、QQ 音乐、汽水音乐三个平台的搜索、歌单、专辑、歌手、评论、播放地址解析（网易云 5 档音质、QQ 4 档音质与 vkey/探测、汽水原版音质与解密）、试听检测、同曲兜底、歌词、封面/音频代理、登录态与会员判定等原版逻辑与路由；删除酷狗、Spotify、播客/DJ 分析、Cuefield、更新检查、天气电台、节拍磁盘缓存、听歌报告、登录彩蛋门、静态文件服务等与插件无关内容。
     - `server/qq-vip-api.js`、`server/qishui-api.js`、`server/qishui-qr-login.js`、`server/qishui-audio-decryptor/`、`server/qishui-auth-v6/`：原版随附模块（汽水音乐相关模块及资源按用户要求保留；`qishui-api.js`、`qishui-auth-v6.js`、`qishui-audio-decryptor/`、`qishui-auth-v6/` 保持上游实现）。

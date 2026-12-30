@@ -29,11 +29,13 @@
   var elTr = document.getElementById('lyricTr');
   var elNext = document.getElementById('lyricNext');
 
-  var MV_RESOLVE_TIMEOUT_MS = 3000;
-  var MV_LOAD_TIMEOUT_MS = 6000;
+  var MV_RESOLVE_TIMEOUT_MS = 5000;
+  var MV_LOAD_TIMEOUT_MS = 12000;
   var MV_DRIFT_TOLERANCE_S = 0.4;
   var MV_DRIFT_FIX_MIN_MS = 1000;
   var MV_PLAY_RETRY_MS = 500;
+  var MV_RETRY_DELAY_MS = 1500;
+  var MV_MAX_RETRIES = 4;
   var mv = {
     active: false,
     resolving: false,
@@ -41,6 +43,10 @@
     seq: 0,
     id: '',
     url: '',
+    trackKey: '',
+    noMvKey: '',
+    retryCount: 0,
+    retryTimer: 0,
     loadTimer: 0,
     lastDriftFixAt: 0,
     lastPlayAttemptAt: 0,
@@ -279,6 +285,13 @@
     }
   }
 
+  function clearMvRetryTimer() {
+    if (mv.retryTimer) {
+      clearTimeout(mv.retryTimer);
+      mv.retryTimer = 0;
+    }
+  }
+
   function bindMvEvents() {
     if (!mvVideo || mv.listenersBound) return;
     mv.listenersBound = true;
@@ -298,8 +311,31 @@
     mvVideo.addEventListener('error', function () {
       if (!mv.active || mv.releasing) return;
       console.warn('[bg-mv] video error, fallback to canvas');
-      resetMv();
+      handleMvFailure(mv.seq);
     });
+  }
+
+  function handleMvFailure(seq) {
+    if (seq !== mv.seq) return;
+    var track = player.track;
+    resetMv();
+    scheduleMvRetry(track, MV_RETRY_DELAY_MS);
+  }
+
+  function scheduleMvRetry(track, delay) {
+    if (!track || !isMvEligibleTrack(track)) return;
+    if (mv.retryCount >= MV_MAX_RETRIES) return;
+    clearMvRetryTimer();
+    var key = trackKeyOf(track);
+    if (mv.noMvKey && mv.noMvKey === key) return;
+    if (document.hidden) return;
+    mv.retryTimer = setTimeout(function () {
+      mv.retryTimer = 0;
+      if (mv.active || mv.resolving) return;
+      if (trackKeyOf(player.track) !== key) return;
+      mv.retryCount += 1;
+      requestMvForTrack(track);
+    }, delay);
   }
 
   // 隐藏并释放视频，恢复 Canvas 律动与背景大字歌词
@@ -315,6 +351,7 @@
     mv.lastDriftFixAt = 0;
     mv.lastPlayAttemptAt = 0;
     clearMvLoadTimer();
+    clearMvRetryTimer();
     if (!wasShowing && !hadPending) return;
     if (mvVideo) {
       mv.releasing = true;
@@ -334,7 +371,10 @@
   function activateMv(mvInfo, seq) {
     if (!mvVideo || !mvInfo || seq !== mv.seq) return;
     var url = buildMvUrl(mvInfo.videoUrl);
-    if (!url) return;
+    if (!url) {
+      handleMvFailure(seq);
+      return;
+    }
     bindMvEvents();
     clearMvLoadTimer();
     mv.active = true;
@@ -360,7 +400,7 @@
       mvVideo.src = url;
     } catch (_) {
       console.warn('[bg-mv] set src failed, fallback to canvas');
-      resetMv();
+      handleMvFailure(seq);
       return;
     }
     try { mvVideo.load(); } catch (_) {}
@@ -368,7 +408,7 @@
       mv.loadTimer = 0;
       if (seq !== mv.seq || !mv.active || mv.ready) return;
       console.warn('[bg-mv] video load timeout, fallback to canvas');
-      resetMv();
+      handleMvFailure(seq);
     }, MV_LOAD_TIMEOUT_MS);
     if (mvVideo.readyState >= 2) {
       mv.ready = true;
@@ -387,6 +427,22 @@
     if (!hasSrc) return;
     var playing = !!player.isPlaying;
     var now = Date.now();
+    // MV 播完后不再 seek 回开头重播；仅同一曲目单曲循环且进度回到开头时重新播放
+    if (mvVideo.ended) {
+      if (
+        playing &&
+        player.track &&
+        trackKeyOf(player.track) === mv.trackKey &&
+        Number(player.positionMs) < 2000
+      ) {
+        try { mvVideo.currentTime = 0; } catch (_) {}
+        try {
+          var endedPlay = mvVideo.play();
+          if (endedPlay && typeof endedPlay.catch === 'function') endedPlay.catch(function () {});
+        } catch (_) {}
+      }
+      return;
+    }
     if (!mv.ready) {
       if (playing && mvVideo.paused && now - mv.lastPlayAttemptAt >= MV_PLAY_RETRY_MS) {
         mv.lastPlayAttemptAt = now;
@@ -430,12 +486,23 @@
 
   function syncMvForTrack(track) {
     resetMv();
+    mv.retryCount = 0;
+    mv.noMvKey = '';
+    mv.trackKey = track ? trackKeyOf(track) : '';
+    if (!track || !isMvEligibleTrack(track) || !bridge || typeof bridge.api !== 'function') return;
+    requestMvForTrack(track);
+  }
+
+  function requestMvForTrack(track) {
     if (!track || !isMvEligibleTrack(track) || !bridge || typeof bridge.api !== 'function') return;
     var title = String(track.name || track.title || '').trim();
     var artist = String(track.artist || '').trim();
     if (!title || !artist) return;
+    var key = trackKeyOf(track);
+    if (mv.noMvKey && mv.noMvKey === key) return;
     var seq = ++mv.seq;
     mv.resolving = true;
+    mv.trackKey = key;
     var request;
     try {
       request = bridge.api(
@@ -443,17 +510,34 @@
       );
     } catch (_) {
       mv.resolving = false;
+      scheduleMvRetry(track, MV_RETRY_DELAY_MS);
       return;
     }
     withTimeout(request, MV_RESOLVE_TIMEOUT_MS).then(function (data) {
       if (seq !== mv.seq) return;
       mv.resolving = false;
-      if (!data || data.found !== true || !data.mv || !data.mv.videoUrl) return;
+      if (!data || data.found !== true || !data.mv || !data.mv.videoUrl) {
+        mv.noMvKey = key;
+        return;
+      }
       activateMv(data.mv, seq);
     }).catch(function () {
       if (seq !== mv.seq) return;
       mv.resolving = false;
+      scheduleMvRetry(track, MV_RETRY_DELAY_MS);
     });
+  }
+
+  function retryMvWhenVisible() {
+    if (document.hidden) return;
+    if (mv.active || mv.resolving) return;
+    var track = player.track;
+    if (!track || !isMvEligibleTrack(track)) return;
+    var key = trackKeyOf(track);
+    if (mv.noMvKey && mv.noMvKey === key) return;
+    if (mv.retryCount >= MV_MAX_RETRIES) mv.retryCount = 0;
+    clearMvRetryTimer();
+    requestMvForTrack(track);
   }
 
   // ---------------------------------------------------------------------------
@@ -573,7 +657,12 @@
       syncMvPlayback(false);
     }, 100);
 
+    document.addEventListener('visibilitychange', retryMvWhenVisible);
+    window.addEventListener('pageshow', retryMvWhenVisible);
+
     window.addEventListener('pagehide', function () {
+      document.removeEventListener('visibilitychange', retryMvWhenVisible);
+      window.removeEventListener('pageshow', retryMvWhenVisible);
       if (settingsTimer) {
         clearInterval(settingsTimer);
         settingsTimer = 0;
@@ -584,6 +673,7 @@
       }
       mv.seq += 1;
       clearMvLoadTimer();
+      clearMvRetryTimer();
       if (mvVideo) {
         try { mvVideo.pause(); } catch (_) {}
         try { mvVideo.removeAttribute('src'); } catch (_) {}
