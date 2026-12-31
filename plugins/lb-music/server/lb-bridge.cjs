@@ -122,6 +122,37 @@ function writeStorageFile(value) {
   writeFileAtomic(config.paths.storageFile, JSON.stringify(value || {}, null, 2));
 }
 
+const EVENT_MUSIC_SETTINGS_KEY = 'lb-event-music:settings';
+
+function normalizeEventMusicSettings(raw) {
+  let src = raw;
+  if (typeof src === 'string') {
+    try { src = JSON.parse(src); } catch (_) { src = null; }
+  }
+  if (!isPlainObject(src)) src = {};
+  return { pauseInGame: typeof src.pauseInGame === 'boolean' ? src.pauseInGame : true };
+}
+
+function getEventMusicSettings(storage) {
+  const map = storage && isPlainObject(storage) ? storage : readStorageFile();
+  const raw = Object.prototype.hasOwnProperty.call(map, EVENT_MUSIC_SETTINGS_KEY)
+    ? map[EVENT_MUSIC_SETTINGS_KEY]
+    : null;
+  return normalizeEventMusicSettings(raw);
+}
+
+function setEventMusicSettings(patch) {
+  const storage = readStorageFile();
+  const current = getEventMusicSettings(storage);
+  const next = { pauseInGame: current.pauseInGame };
+  if (patch && typeof patch === 'object' && typeof patch.pauseInGame === 'boolean') {
+    next.pauseInGame = patch.pauseInGame;
+  }
+  storage[EVENT_MUSIC_SETTINGS_KEY] = next;
+  writeStorageFile(storage);
+  return next;
+}
+
 function readSettings() {
   const parsed = readJsonFile(config.paths.settingsFile, {});
   return isPlainObject(parsed) ? parsed : {};
@@ -530,6 +561,288 @@ function saveFxAutosave(body) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// 规则包设置导出/导入（宿主 rulePackage.exportConfig / rulePackage.importConfig）
+//
+// 只包含可跨电脑恢复效果、且不含账号/本机路径的设置：
+//   - background：背景视觉/歌词设置（storage.json 的 lb-light-bg:settings）
+//   - visual：视觉预设与参数（visual.json / current-fx-autosave.json）
+//   - player：音量、静音、播放模式（settings.json）
+// 不导出：cookies、汽水 token、github/lastfm token、本地音乐路径/列表、
+// 最近播放/听歌统计、缓存、下载目录等机器或账号相关数据。
+// ---------------------------------------------------------------------------
+
+const RULE_PACKAGE_ID = 'bgm';
+const MAX_RULE_PACKAGE_CONFIG_BYTES = 256 * 1024;
+const BG_SETTINGS_STORAGE_KEY = 'lb-light-bg:settings';
+const BG_SETTINGS_DEFAULTS = {
+  presetId: 'aurora-particles',
+  intensity: 1,
+  particleCount: 46,
+  lyricsEnabled: true,
+  lyricsOpacity: 0.42,
+  lyricsScale: 1,
+  lyricsOffsetX: 50,
+  lyricsOffsetY: 58,
+  showTranslation: true,
+};
+const PLAY_MODES = ['list', 'single', 'shuffle'];
+
+function isFiniteNumber(value) {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function clampRange(value, min, max, fallback) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function isValidPresetId(value) {
+  return typeof value === 'string' && /^[a-z0-9][a-z0-9-]{0,47}$/.test(value.trim());
+}
+
+// 与前端 ui/light/bridge.js、ui/app/js/controller/lb_panel.js 的 normalizeBgSettings 一致
+function normalizeBgSettings(raw) {
+  let src = raw;
+  if (typeof src === 'string') {
+    try { src = JSON.parse(src); } catch (_) { src = null; }
+  }
+  if (!isPlainObject(src)) src = {};
+  const out = {};
+  Object.keys(BG_SETTINGS_DEFAULTS).forEach((key) => { out[key] = BG_SETTINGS_DEFAULTS[key]; });
+  if (isValidPresetId(src.presetId)) out.presetId = src.presetId.trim();
+  out.intensity = clampRange(src.intensity, 0.4, 1.6, BG_SETTINGS_DEFAULTS.intensity);
+  out.particleCount = Math.round(clampRange(src.particleCount, 0, 120, BG_SETTINGS_DEFAULTS.particleCount));
+  if (typeof src.lyricsEnabled === 'boolean') out.lyricsEnabled = src.lyricsEnabled;
+  out.lyricsOpacity = clampRange(src.lyricsOpacity, 0.15, 0.9, BG_SETTINGS_DEFAULTS.lyricsOpacity);
+  out.lyricsScale = clampRange(src.lyricsScale, 0.75, 1.35, BG_SETTINGS_DEFAULTS.lyricsScale);
+  out.lyricsOffsetX = clampRange(src.lyricsOffsetX, 10, 90, BG_SETTINGS_DEFAULTS.lyricsOffsetX);
+  out.lyricsOffsetY = clampRange(src.lyricsOffsetY, 20, 85, BG_SETTINGS_DEFAULTS.lyricsOffsetY);
+  if (typeof src.showTranslation === 'boolean') out.showTranslation = src.showTranslation;
+  return out;
+}
+
+function readBgSettingsFromStorage(storage) {
+  const raw = storage && Object.prototype.hasOwnProperty.call(storage, BG_SETTINGS_STORAGE_KEY)
+    ? storage[BG_SETTINGS_STORAGE_KEY]
+    : null;
+  return normalizeBgSettings(raw);
+}
+
+function readVisualSnapshot() {
+  const visual = readVisual();
+  if (visual) {
+    const presetKey = String(visual.preset || '').trim().toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(VISUAL_PRESET_TO_INDEX, presetKey)) {
+      const params = isPlainObject(visual.params) ? visual.params : {};
+      return {
+        preset: presetKey,
+        params: {
+          intensity: clampRange(params.intensity, 0.2, 1.6, 0.85),
+          speed: clampRange(params.speed, 0.2, 2.5, 1),
+          opacity: clampRange(params.opacity, 0.3, 1, 1),
+        },
+      };
+    }
+  }
+  const fx = readFxAutosaveFile();
+  if (fx) {
+    const preset = INDEX_TO_VISUAL_PRESET[Math.round(clampRange(fx.preset, 0, 12, 0))];
+    if (preset) {
+      return {
+        preset,
+        params: {
+          intensity: clampRange(fx.intensity, 0.2, 1.6, 0.85),
+          speed: clampRange(fx.speed, 0.2, 2.5, 1),
+          opacity: clampRange(fx.backgroundOpacity, 0.3, 1, 1),
+        },
+      };
+    }
+  }
+  return null;
+}
+
+function readPlayerSettingsFromStorage(storage) {
+  const raw = storage && Object.prototype.hasOwnProperty.call(storage, 'player-settings')
+    ? storage['player-settings']
+    : null;
+  const parsed = parseJsonValue(raw);
+  return isPlainObject(parsed) ? parsed : null;
+}
+
+function readPlayerSnapshot(storage) {
+  const settings = readSettings();
+  let volume = clampRange(settings.volume, 0, 1, 0.8);
+  let playMode = PLAY_MODES.includes(settings.playMode) ? settings.playMode : 'list';
+  // 当前播放器界面实际使用 storage 的 player-settings（volume 0-100、playmode 0/1/2）
+  const playerSettings = readPlayerSettingsFromStorage(storage);
+  if (playerSettings) {
+    if (isFiniteNumber(playerSettings.volume)) {
+      volume = clampRange(playerSettings.volume / 100, 0, 1, volume);
+    }
+    const mode = Number(playerSettings.playmode);
+    if (mode === 0) playMode = 'list';
+    else if (mode === 1) playMode = 'shuffle';
+    else if (mode === 2) playMode = 'single';
+  }
+  return {
+    volume,
+    muted: settings.muted === true,
+    playMode,
+  };
+}
+
+function assertRulePackageId(packageId) {
+  if (packageId === undefined || packageId === null || packageId === '') return;
+  if (String(packageId).trim() !== RULE_PACKAGE_ID) {
+    const err = new Error('不支持的规则包：' + packageId);
+    err.code = 'INVALID_PACKAGE_ID';
+    throw err;
+  }
+}
+
+function invalidRulePackageConfig(message) {
+  const err = new Error(message || '规则包配置无效');
+  err.code = 'INVALID_CONFIG';
+  return err;
+}
+
+function exportRulePackageConfig(packageId) {
+  assertRulePackageId(packageId);
+  const storage = readStorageFile();
+  const config = {
+    version: 1,
+    background: readBgSettingsFromStorage(storage),
+    player: readPlayerSnapshot(storage),
+    eventMusic: { pauseInGame: getEventMusicSettings(storage).pauseInGame },
+  };
+  const visual = readVisualSnapshot();
+  if (visual) config.visual = visual;
+  const text = JSON.stringify(config);
+  if (Buffer.byteLength(text, 'utf8') > MAX_RULE_PACKAGE_CONFIG_BYTES) {
+    const err = new Error('规则包配置过大');
+    err.code = 'CONFIG_TOO_LARGE';
+    throw err;
+  }
+  return { ok: true, config };
+}
+
+function importRulePackageConfig(packageId, rawConfig) {
+  assertRulePackageId(packageId);
+  if (!isPlainObject(rawConfig)) throw invalidRulePackageConfig('规则包配置必须是对象');
+  let text;
+  try {
+    text = JSON.stringify(rawConfig);
+  } catch (_) {
+    throw invalidRulePackageConfig('规则包配置无法序列化');
+  }
+  if (Buffer.byteLength(text, 'utf8') > MAX_RULE_PACKAGE_CONFIG_BYTES) {
+    throw invalidRulePackageConfig('规则包配置过大');
+  }
+  if (rawConfig.version !== 1) {
+    throw invalidRulePackageConfig('不支持的规则包配置版本：' + String(rawConfig.version));
+  }
+
+  const applied = [];
+  const storage = readStorageFile();
+  let storageDirty = false;
+  let fxPayload = null;
+
+  // 背景视觉/歌词设置
+  if (isPlainObject(rawConfig.background)) {
+    const bg = rawConfig.background;
+    const merged = Object.assign({}, readBgSettingsFromStorage(storage));
+    if (isValidPresetId(bg.presetId)) merged.presetId = bg.presetId.trim();
+    if (isFiniteNumber(bg.intensity)) merged.intensity = bg.intensity;
+    if (isFiniteNumber(bg.particleCount)) merged.particleCount = bg.particleCount;
+    if (typeof bg.lyricsEnabled === 'boolean') merged.lyricsEnabled = bg.lyricsEnabled;
+    if (isFiniteNumber(bg.lyricsOpacity)) merged.lyricsOpacity = bg.lyricsOpacity;
+    if (isFiniteNumber(bg.lyricsScale)) merged.lyricsScale = bg.lyricsScale;
+    if (isFiniteNumber(bg.lyricsOffsetX)) merged.lyricsOffsetX = bg.lyricsOffsetX;
+    if (isFiniteNumber(bg.lyricsOffsetY)) merged.lyricsOffsetY = bg.lyricsOffsetY;
+    if (typeof bg.showTranslation === 'boolean') merged.showTranslation = bg.showTranslation;
+    storage[BG_SETTINGS_STORAGE_KEY] = normalizeBgSettings(merged);
+    storageDirty = true;
+    applied.push('background');
+  }
+
+  // 视觉预设与参数（visual.json + current-fx-autosave.json + storage 镜像）
+  if (isPlainObject(rawConfig.visual)) {
+    const v = rawConfig.visual;
+    const presetKey = typeof v.preset === 'string' ? v.preset.trim().toLowerCase() : '';
+    if (Object.prototype.hasOwnProperty.call(VISUAL_PRESET_TO_INDEX, presetKey)) {
+      const existing = readVisual() || {};
+      const existingParams = isPlainObject(existing.params) ? existing.params : {};
+      const vp = isPlainObject(v.params) ? v.params : {};
+      fxPayload = {
+        currentAutosaveSchema: 'current-fx-autosave-v2',
+        autosavedAt: Date.now(),
+        autosaveUser: true,
+        autosaveReason: 'rule-package-import',
+        visualPresetSchema: 'skull-preset-v2',
+        desktopLyricsSchema: 'desktop-lyrics-v3',
+        preset: VISUAL_PRESET_TO_INDEX[presetKey],
+        intensity: clampRange(isFiniteNumber(vp.intensity) ? vp.intensity : existingParams.intensity, 0.2, 1.6, 0.85),
+        speed: clampRange(isFiniteNumber(vp.speed) ? vp.speed : existingParams.speed, 0.2, 2.5, 1),
+        backgroundOpacity: clampRange(isFiniteNumber(vp.opacity) ? vp.opacity : existingParams.opacity, 0.3, 1, 1),
+      };
+      writeVisualFromFxPayload(fxPayload);
+      if (Object.prototype.hasOwnProperty.call(storage, 'mineradio-current-fx-autosave-v1')) {
+        storage['mineradio-current-fx-autosave-v1'] = JSON.stringify(fxPayload);
+        storageDirty = true;
+      }
+      applied.push('visual');
+    }
+  }
+
+  // 播放器偏好（音量/静音/播放模式；保留当前曲目与播放列表）
+  if (isPlainObject(rawConfig.player)) {
+    const p = rawConfig.player;
+    const patch = {};
+    if (isFiniteNumber(p.volume)) patch.volume = clampRange(p.volume, 0, 1, 0.8);
+    if (typeof p.muted === 'boolean') patch.muted = p.muted;
+    if (typeof p.playMode === 'string' && PLAY_MODES.includes(p.playMode)) patch.playMode = p.playMode;
+    if (Object.keys(patch).length) {
+      writeSettings(patch);
+      // 同步当前播放器使用的 player-settings（音量 0-100、播放模式 0/1/2），保留当前曲目 id 等字段
+      const existingPs = readPlayerSettingsFromStorage(storage);
+      const nextPs = existingPs
+        ? Object.assign({}, existingPs)
+        : { playmode: 0, volume: 90, nowplaying_track_id: -1 };
+      let psChanged = false;
+      if (Object.prototype.hasOwnProperty.call(patch, 'volume')) {
+        nextPs.volume = Math.round(patch.volume * 100);
+        psChanged = true;
+      }
+      if (Object.prototype.hasOwnProperty.call(patch, 'playMode')) {
+        nextPs.playmode = patch.playMode === 'single' ? 2 : (patch.playMode === 'shuffle' ? 1 : 0);
+        psChanged = true;
+      }
+      if (psChanged) {
+        storage['player-settings'] = nextPs;
+        storageDirty = true;
+      }
+      if (Object.prototype.hasOwnProperty.call(patch, 'volume') &&
+          Object.prototype.hasOwnProperty.call(storage, 'apex-player-volume')) {
+        storage['apex-player-volume'] = String(patch.volume);
+        storageDirty = true;
+      }
+      applied.push('player');
+    }
+  }
+
+  // 对局内普通音乐设置（进入 BP 后是否暂停）
+  if (isPlainObject(rawConfig.eventMusic) && typeof rawConfig.eventMusic.pauseInGame === 'boolean') {
+    storage[EVENT_MUSIC_SETTINGS_KEY] = { pauseInGame: rawConfig.eventMusic.pauseInGame };
+    storageDirty = true;
+    applied.push('eventMusic');
+  }
+
+  if (storageDirty) writeStorageFile(storage);
+  return { ok: true, applied, fxPayload };
+}
+
 module.exports = {
   getStorage,
   setStorage,
@@ -538,6 +851,10 @@ module.exports = {
   readFxAutosave,
   saveFxAutosave,
   normalizeTrack,
+  getEventMusicSettings,
+  setEventMusicSettings,
+  exportRulePackageConfig,
+  importRulePackageConfig,
   _test: {
     buildLastPlaybackSnapshot,
     buildFxAutosavePayload,

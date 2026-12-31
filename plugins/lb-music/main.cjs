@@ -149,7 +149,7 @@ async function start() {
   }
   send({ type: 'ready' });
 
-  // ready 后读取本插件对局规则并同步对局内音乐策略（失败时安静降级为默认暂停）
+  // ready 后广播一次当前对局内音乐策略，并清理旧版规则参数（失败时安静降级）
   if (service && typeof service.syncInGameRules === 'function') {
     service.syncInGameRules().catch((err) => {
       log('warn', '同步对局音乐策略失败：' + ((err && err.message) || err));
@@ -233,6 +233,21 @@ async function start() {
           send({ type: 'response', id, result });
           shutdown(0);
           return;
+        case 'rulePackage.exportConfig':
+          result = service.exportRulePackageConfig(params && params.packageId);
+          break;
+        case 'rulePackage.importConfig':
+          result = service.importRulePackageConfig(params && params.packageId, params && params.config);
+          break;
+        case 'eventMusic.getSettings':
+          result = service.getEventMusicSettings();
+          break;
+        case 'eventMusic.setSettings':
+          result = service.setEventMusicSettings(params);
+          break;
+        case 'eventMusic.getBgm':
+          result = service.getBgm();
+          break;
         default:
           if (method.startsWith('capability.')) {
             result = await service.handleCapability(method.slice('capability.'.length), params);

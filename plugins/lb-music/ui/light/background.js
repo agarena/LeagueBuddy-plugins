@@ -195,10 +195,29 @@
     leftKeys: {},
     leftStateUpdatedAt: 0,
     lastPolicyAt: 0,
+    loadSeq: 0,
+    resolvingKey: '',
+    cachedKey: '',
+    cachedUrl: '',
   };
   var normalLastRawState = null;
 
-  function normalTrackUrl(track) {
+  function buildNormalProxyUrl(path) {
+    if (!path) return '';
+    if (bridge && typeof bridge.apiUrl === 'function') {
+      try {
+        var built = bridge.apiUrl(path);
+        if (built) return built;
+      } catch (_) {}
+    }
+    var base = (bridge && bridge.base) || '';
+    if (!base) return '';
+    var token = (bridge && bridge.token) || '';
+    return base + path + (token ? (path.indexOf('?') >= 0 ? '&' : '?') + 'token=' + encodeURIComponent(token) : '');
+  }
+
+  // local / cache 曲目可直接得到本地地址；在线曲目需异步解析（见 resolveNormalTrackUrl）
+  function normalTrackUrlSync(track) {
     if (!track || typeof track !== 'object') return '';
     var base = (bridge && bridge.base) || '';
     if (!base) return '';
@@ -212,21 +231,86 @@
       }
       if (!localPath) return '';
       path = '/api/local/audio?path=' + encodeURIComponent(localPath);
-    } else {
+    } else if (provider === 'cache' || id.indexOf('cache:') === 0) {
       var key = String(track.cacheKey || '');
       if (!key && id.indexOf('cache:') === 0) key = id.slice(6);
       if (!key) key = id;
       if (!key) return '';
       path = '/api/audio/cache?key=' + encodeURIComponent(key);
+    } else {
+      return '';
     }
-    if (bridge && typeof bridge.apiUrl === 'function') {
-      try {
-        var built = bridge.apiUrl(path);
-        if (built) return built;
-      } catch (_) {}
+    return buildNormalProxyUrl(path);
+  }
+
+  function normalMetaQuery(track, provider, id) {
+    var parts = [
+      'provider=' + encodeURIComponent(provider),
+      'id=' + encodeURIComponent(id),
+      'name=' + encodeURIComponent(String(track.name || track.title || '')),
+      'artist=' + encodeURIComponent(String(track.artist || '')),
+      'album=' + encodeURIComponent(String(track.album || '')),
+    ];
+    var cover = String(track.cover || track.lbCover || track.img_url || '');
+    if (cover) parts.push('cover=' + encodeURIComponent(cover));
+    var duration = Number(track.duration) || 0;
+    if (duration > 0) parts.push('duration=' + encodeURIComponent(String(duration)));
+    return parts.join('&');
+  }
+
+  function normalFallbackUrl(track, provider, id) {
+    return buildNormalProxyUrl('/api/audio?' + normalMetaQuery(track, provider, id));
+  }
+
+  function resolveNormalRemoteUrl(track, provider, id) {
+    if (!bridge || typeof bridge.api !== 'function') return Promise.resolve('');
+    var name = String(track.name || track.title || '');
+    var artist = String(track.artist || '');
+    var album = String(track.album || '');
+    var fee = track.fee != null ? track.fee : '';
+    var apiPath = '';
+    if (provider === 'netease') {
+      apiPath = '/api/song/url?id=' + encodeURIComponent(id) +
+        '&name=' + encodeURIComponent(name) +
+        '&artist=' + encodeURIComponent(artist) +
+        '&album=' + encodeURIComponent(album);
+    } else if (provider === 'qq') {
+      var mid = String(track.mid || id || '').replace(/^qqtrack_/, '');
+      apiPath = '/api/qq/song/url?mid=' + encodeURIComponent(mid) +
+        '&mediaMid=' + encodeURIComponent(String(track.mediaMid || '')) +
+        '&qqId=' + encodeURIComponent(String(track.qqId || '')) +
+        '&fee=' + encodeURIComponent(String(fee));
+    } else if (provider === 'qishui') {
+      apiPath = '/api/qishui/song/url?id=' + encodeURIComponent(id) +
+        '&fee=' + encodeURIComponent(String(fee));
+    } else {
+      return Promise.resolve('');
     }
-    var token = (bridge && bridge.token) || '';
-    return base + path + (token ? '&token=' + encodeURIComponent(token) : '');
+    return bridge.api(apiPath).then(function (data) {
+      var remote = data && typeof data.url === 'string' ? data.url : '';
+      if (!remote) return '';
+      return buildNormalProxyUrl('/api/audio?url=' + encodeURIComponent(remote) + '&' + normalMetaQuery(track, provider, id));
+    }).catch(function () { return ''; });
+  }
+
+  function resolveNormalTrackUrl(track) {
+    if (!track || typeof track !== 'object') return Promise.resolve('');
+    var syncUrl = normalTrackUrlSync(track);
+    if (syncUrl) return Promise.resolve(syncUrl);
+    var id = String(track.id || '');
+    var provider = String(track.provider || track.source || '').toLowerCase();
+    if (provider === 'local' || id.indexOf('local:') === 0) return Promise.resolve('');
+    if (!provider) provider = 'netease';
+    if (id.indexOf('netrack_') === 0) id = id.slice(8);
+    else if (id.indexOf('qqtrack_') === 0) id = id.slice(8);
+    else if (id.indexOf('qstrack_') === 0) id = id.slice(8);
+    if (!id) return Promise.resolve('');
+    var fallback = normalFallbackUrl(track, provider, id);
+    return resolveNormalRemoteUrl(track, provider, id).then(function (url) {
+      return url || fallback;
+    }).catch(function () {
+      return fallback;
+    });
   }
 
   function parseNormalState(state) {
@@ -327,17 +411,8 @@
     return true;
   }
 
-  function loadNormalTrack(track, posMs) {
+  function applyNormalSrc(track, url, posMs) {
     if (!normalAudio) return false;
-    var url = normalTrackUrl(track);
-    if (!url) {
-      normal.srcUrl = '';
-      normal.trackKey = '';
-      normal.track = null;
-      normal.pendingSeekMs = null;
-      pauseNormalAudio();
-      return false;
-    }
     var pos = Math.max(0, Number(posMs) || 0);
     normal.track = track;
     normal.trackKey = trackKeyOf(track);
@@ -354,11 +429,81 @@
     return true;
   }
 
+  function clearNormalTrack() {
+    normal.srcUrl = '';
+    normal.trackKey = '';
+    normal.track = null;
+    normal.pendingSeekMs = null;
+    normal.resolvingKey = '';
+    normal.loadSeq += 1;
+    pauseNormalAudio();
+  }
+
+  function loadNormalTrack(track, posMs) {
+    if (!normalAudio) return false;
+    if (!track || typeof track !== 'object') {
+      clearNormalTrack();
+      return false;
+    }
+    var key = trackKeyOf(track);
+    var pos = Math.max(0, Number(posMs) || 0);
+    var syncUrl = normalTrackUrlSync(track);
+    if (syncUrl) {
+      normal.loadSeq += 1;
+      normal.resolvingKey = '';
+      normal.cachedKey = key;
+      normal.cachedUrl = syncUrl;
+      return applyNormalSrc(track, syncUrl, pos);
+    }
+    if (normal.cachedKey === key && normal.cachedUrl) {
+      normal.loadSeq += 1;
+      normal.resolvingKey = '';
+      return applyNormalSrc(track, normal.cachedUrl, pos);
+    }
+    if (normal.resolvingKey === key) {
+      normal.track = track;
+      normal.trackKey = key;
+      if (pos > 0) normal.pendingSeekMs = pos;
+      return true;
+    }
+    // 异步解析远程地址：用请求序号 + trackKey 防止旧请求覆盖新曲目
+    normal.loadSeq += 1;
+    var seq = normal.loadSeq;
+    normal.resolvingKey = key;
+    normal.track = track;
+    normal.trackKey = key;
+    normal.srcUrl = '';
+    normal.pendingSeekMs = pos > 0 ? pos : null;
+    normal.cachedKey = '';
+    normal.cachedUrl = '';
+    pauseNormalAudio();
+    resolveNormalTrackUrl(track).then(function (url) {
+      if (seq !== normal.loadSeq || normal.resolvingKey !== key) return;
+      normal.resolvingKey = '';
+      if (!url) {
+        normal.srcUrl = '';
+        normal.trackKey = '';
+        normal.track = null;
+        normal.pendingSeekMs = null;
+        pauseNormalAudio();
+        return;
+      }
+      normal.cachedKey = key;
+      normal.cachedUrl = url;
+      var targetPos = normal.pendingSeekMs != null ? normal.pendingSeekMs : 0;
+      applyNormalSrc(track, url, targetPos);
+      syncNormalAudio();
+    });
+    return true;
+  }
+
   function releaseNormalAudio() {
     normal.pendingSeekMs = null;
     normal.srcUrl = '';
     normal.trackKey = '';
     normal.track = null;
+    normal.resolvingKey = '';
+    normal.loadSeq += 1;
     if (!normalAudio) return;
     try { normalAudio.pause(); } catch (_) {}
     var hadSrc = false;
@@ -477,6 +622,18 @@
     }
   }
 
+  function syncNormalPolicyFromBackend() {
+    if (!bridge || typeof bridge.api !== 'function') return;
+    bridge.api('/api/event-music/policy').then(function (data) {
+      if (!data || typeof data !== 'object') return;
+      setNormalPolicy({
+        ruleId: 'lb-music:in-game-music',
+        pauseInGame: data.pauseInGame !== false,
+        ruleEnabled: true,
+      });
+    }).catch(function () {});
+  }
+
   function handleToggleNormal() {
     // 策略“暂停”或不在 BP/对局时忽略；仅影响本局
     if (!normal.policyResume || !normal.inMatch) return;
@@ -565,19 +722,13 @@
     if (!normal.inMatch) {
       // 房间阶段：只预加载当前曲目 src 做预热，保持 paused，绝不主动出声
       if (snap.track) {
-        var url = normalTrackUrl(snap.track);
-        if (url) {
-          normal.volume = snap.volume;
-          normal.muted = snap.muted;
-          if (normal.srcUrl !== url) {
-            normal.track = snap.track;
-            normal.trackKey = snap.trackKey;
-            normal.srcUrl = url;
-            normal.pendingSeekMs = null;
-            try { normalAudio.src = url; } catch (_) {}
-            try { normalAudio.load(); } catch (_) {}
-          }
-          applyNormalVolume();
+        normal.volume = snap.volume;
+        normal.muted = snap.muted;
+        applyNormalVolume();
+        var preloading = normal.resolvingKey === snap.trackKey && snap.trackKey !== '';
+        var cached = normal.cachedKey === snap.trackKey && !!normal.cachedUrl;
+        if (normal.trackKey !== snap.trackKey || (!normal.srcUrl && !preloading && !cached)) {
+          loadNormalTrack(snap.track, 0);
         }
       }
       return;
@@ -736,6 +887,7 @@
       if (next) {
         enterRuntimeOnly();
         enterMatchNormal();
+        syncNormalPolicyFromBackend();
       } else {
         leaveMatchNormal();
         leaveRuntimeOnly();
@@ -1411,6 +1563,7 @@
       });
       pollSettings();
       settingsTimer = setInterval(pollSettings, 400);
+      syncNormalPolicyFromBackend();
       pollState();
       setInterval(pollState, 1000);
     }

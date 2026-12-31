@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BGM</title>
+    <link rel="stylesheet" href="rules.css" />
+  </head>
+  <body>
+    <div class="rules-page">
+      <header class="rules-head">
+        <h1 class="rules-title">BGM</h1>
+        <p class="rules-desc">对局中按事件自动播放音乐，修改立即生效。</p>
+      </header>
+
+      <div id="rulesError" class="rules-error" role="alert" hidden>
+        <span id="rulesErrorText" class="rules-error-text"></span>
+        <button id="rulesErrorClose" class="rules-error-close" type="button" aria-label="关闭提示">×</button>
+      </div>
+
+      <main id="rulesList" class="rules-list" aria-live="polite">
+        <div class="rules-loading">正在读取设置…</div>
+      </main>
+    </div>
+
+    <script src="/__lb/sdk.js"></script>
+    <script src="rules.js"></script>
+  </body>
+</html>

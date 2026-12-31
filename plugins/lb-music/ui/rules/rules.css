@@ -1,0 +1,338 @@
+/* LeagueBuddy 音乐插件 — BGM 设置页样式
+ * 与插件现有界面一致：深色底 #1e222a、卡片 #1b1f27、强调色 #4fe3c1、边框 rgba(255,255,255,0.14)。
+ */
+
+:root {
+  --lb-accent: #4fe3c1;
+  --lb-bg: #1e222a;
+  --lb-panel: #1b1f27;
+  --lb-border: rgba(255, 255, 255, 0.14);
+  --lb-border-soft: rgba(255, 255, 255, 0.09);
+  --lb-text: #e8edf5;
+  --lb-text-sub: #93a0b3;
+  --lb-err: #f08b8b;
+  --lb-err-border: rgba(240, 86, 86, 0.5);
+  --lb-accent-soft: rgba(79, 227, 193, 0.12);
+  --lb-accent-border: rgba(79, 227, 193, 0.45);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--lb-bg);
+  color: var(--lb-text);
+  color-scheme: dark;
+  font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC',
+    'Noto Sans SC', 'Segoe UI', sans-serif;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+body {
+  overflow-y: auto;
+}
+
+body::-webkit-scrollbar,
+.rules-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+body::-webkit-scrollbar-thumb,
+.rules-list::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+}
+
+body::-webkit-scrollbar-track,
+.rules-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.rules-page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px 18px 28px;
+}
+
+/* ---- 顶部 ---- */
+.rules-head {
+  margin-bottom: 14px;
+}
+
+.rules-title {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #eef2f7;
+  letter-spacing: 0.01em;
+}
+
+.rules-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--lb-text-sub);
+}
+
+/* ---- 错误提示 ---- */
+.rules-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--lb-err-border);
+  border-radius: 6px;
+  background: rgba(240, 86, 86, 0.1);
+  color: var(--lb-err);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.rules-error[hidden] {
+  display: none;
+}
+
+.rules-error-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.rules-error-close {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--lb-err);
+  font-size: 14px;
+  line-height: 18px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.rules-error-close:hover {
+  background: rgba(240, 86, 86, 0.16);
+}
+
+/* ---- 区块 ---- */
+.rules-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rules-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rules-section-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lb-text-sub);
+  letter-spacing: 0.02em;
+}
+
+.rules-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rules-loading,
+.rules-empty {
+  padding: 22px 14px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--lb-text-sub);
+  border: 1px dashed var(--lb-border);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.018);
+}
+
+.rules-empty-inline {
+  padding: 14px 12px;
+}
+
+/* ---- 卡片 ---- */
+.rule-card {
+  border: 1px solid var(--lb-border-soft);
+  border-radius: 8px;
+  background: var(--lb-panel);
+  padding: 12px 14px;
+  transition: border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.rule-card:hover {
+  border-color: var(--lb-border);
+}
+
+.rule-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.rule-head-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.rule-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lb-text);
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.rule-sub {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--lb-text-sub);
+  word-break: break-word;
+}
+
+.rule-card.is-disabled .rule-name,
+.rule-card.is-disabled .rule-sub {
+  opacity: 0.62;
+}
+
+.rule-card.is-disabled .rule-body {
+  opacity: 0.62;
+}
+
+/* ---- 开关 ---- */
+.switch {
+  flex: 0 0 auto;
+  position: relative;
+  width: 32px;
+  height: 18px;
+  margin-top: 1px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  transition: background-color 0.18s ease;
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #e8edf5;
+  transition: transform 0.18s ease, background-color 0.18s ease;
+}
+
+.switch.is-on {
+  background: rgba(79, 227, 193, 0.45);
+}
+
+.switch.is-on::after {
+  transform: translateX(14px);
+  background: var(--lb-accent);
+}
+
+.switch:focus-visible,
+.select:focus-visible,
+.range:focus-visible {
+  outline: 2px solid rgba(79, 227, 193, 0.65);
+  outline-offset: 1px;
+}
+
+/* ---- 参数区 ---- */
+.rule-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--lb-border-soft);
+}
+
+.param-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 26px;
+}
+
+.param-label {
+  flex: 0 0 56px;
+  color: #c3ccd9;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.param-control {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.select {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--lb-border);
+  border-radius: 5px;
+  background: #12151b;
+  color: var(--lb-text);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.select:hover {
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.select:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.param-control-range .range {
+  flex: 1 1 auto;
+  min-width: 80px;
+  height: 4px;
+  margin: 0;
+  accent-color: var(--lb-accent);
+  cursor: pointer;
+}
+
+.range-val {
+  flex: 0 0 34px;
+  text-align: right;
+  color: #b4bdca;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 560px) {
+  .rules-page {
+    padding: 12px 12px 22px;
+  }
+}
