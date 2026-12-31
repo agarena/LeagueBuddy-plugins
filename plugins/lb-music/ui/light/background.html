@@ -10,6 +10,10 @@
   <body>
     <canvas id="bg" aria-hidden="true"></canvas>
     <video id="bgMv" muted playsinline preload="auto" disablepictureinpicture aria-hidden="true" tabindex="-1"></video>
+    <!-- 对局事件 BGM（独立音轨，不随 MV 静音；由 background.js 根据后端 in-game.music 命令控制） -->
+    <audio id="bgEventBgm" preload="auto"></audio>
+    <!-- 对局内普通音乐（策略“不暂停”且 BP/对局期间由背景页接管；房间阶段仅预加载不出声） -->
+    <audio id="bgNormalAudio" preload="auto"></audio>
     <div class="vignette" aria-hidden="true"></div>
     <div class="bg-lyrics is-hidden" id="bgLyrics" aria-live="off">
       <div class="lyric-current" id="lyricCurrent"></div>

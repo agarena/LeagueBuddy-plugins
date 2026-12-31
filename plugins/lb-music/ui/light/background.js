@@ -25,10 +25,754 @@
   var settingsTimer = 0;
   var canvas = document.getElementById('bg');
   var mvVideo = document.getElementById('bgMv');
+  var eventBgmAudio = document.getElementById('bgEventBgm');
+  var normalAudio = document.getElementById('bgNormalAudio');
   var lyricsRoot = document.getElementById('bgLyrics');
   var elCurrent = document.getElementById('lyricCurrent');
   var elTr = document.getElementById('lyricTr');
   var elNext = document.getElementById('lyricNext');
+
+  // ---------------------------------------------------------------------------
+  // 对局事件 BGM（后端 ui-event channel = 'in-game.music'）
+  // 常驻背景页负责真正出声；主播放器由 widget / 主面板暂停/恢复，避免重叠
+  // ---------------------------------------------------------------------------
+  var eventBgm = {
+    active: false,
+    clip: '',
+    seq: 0,
+    stopTimer: 0,
+    seenIds: {},
+    seenOrder: [],
+  };
+
+  function rememberEventBgmId(id) {
+    var key = String(id == null ? '' : id);
+    if (!key) return false;
+    if (eventBgm.seenIds[key]) return true;
+    eventBgm.seenIds[key] = true;
+    eventBgm.seenOrder.push(key);
+    while (eventBgm.seenOrder.length > 100) delete eventBgm.seenIds[eventBgm.seenOrder.shift()];
+    return false;
+  }
+
+  function stopEventBgm(skipNormalRestore) {
+    eventBgm.seq += 1;
+    if (eventBgm.stopTimer) {
+      clearTimeout(eventBgm.stopTimer);
+      eventBgm.stopTimer = 0;
+    }
+    var wasActive = eventBgm.active;
+    eventBgm.active = false;
+    eventBgm.clip = '';
+    if (eventBgmAudio) {
+      try { eventBgmAudio.pause(); } catch (_) {}
+      try { eventBgmAudio.loop = false; } catch (_) {}
+      var hadSrc = false;
+      try { hadSrc = !!eventBgmAudio.getAttribute('src'); } catch (_) {}
+      if (hadSrc) {
+        try { eventBgmAudio.removeAttribute('src'); } catch (_) {}
+        try { eventBgmAudio.load(); } catch (_) {}
+      }
+    }
+    // 事件 BGM 结束：若仍在 BP/对局、策略“不暂停”、未被快捷键暂停且之前在播，恢复普通音乐（续播不重载）
+    if (wasActive && !skipNormalRestore) {
+      try { syncNormalAudio(); } catch (_) {}
+    }
+  }
+
+  function playEventBgm(cmd) {
+    if (!eventBgmAudio) return;
+    stopEventBgm(true);
+    var url = String(cmd.url || '');
+    if (!url) {
+      try { syncNormalAudio(); } catch (_) {}
+      return;
+    }
+    var vol = Number(cmd.volume);
+    if (!isFinite(vol)) vol = 80;
+    vol = Math.max(0, Math.min(100, vol)) / 100;
+    var durationMs = Number(cmd.durationMs);
+    var hasDuration = isFinite(durationMs) && durationMs > 0;
+    var seq = eventBgm.seq;
+    eventBgm.active = true;
+    eventBgm.clip = String(cmd.clip || '');
+    try {
+      eventBgmAudio.loop = cmd.loop === true;
+      eventBgmAudio.volume = vol;
+      eventBgmAudio.currentTime = 0;
+    } catch (_) {}
+    eventBgmAudio.src = url;
+    // 事件 BGM 让位：立即暂停对局内普通音乐（本地播放意图保留，结束后按条件续播）
+    try { syncNormalAudio(); } catch (_) {}
+    if (hasDuration) {
+      eventBgm.stopTimer = setTimeout(function () {
+        eventBgm.stopTimer = 0;
+        if (seq !== eventBgm.seq) return;
+        stopEventBgm();
+      }, Math.max(0, Math.round(durationMs)));
+    }
+    // 稍等主播放器暂停后再出声，避免事件 BGM 与普通音乐短暂重叠
+    setTimeout(function () {
+      if (seq !== eventBgm.seq || !eventBgm.active) return;
+      try {
+        var p = eventBgmAudio.play();
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+      } catch (_) {}
+    }, 60);
+  }
+
+  function handleInGameMusicCommand(cmd) {
+    if (!cmd || typeof cmd !== 'object') return;
+    if (rememberEventBgmId(cmd.id)) return;
+    var action = String(cmd.action || '');
+    if (action === 'in-game-policy') {
+      setNormalPolicy(cmd);
+      return;
+    }
+    if (action === 'toggle-normal') {
+      handleToggleNormal(cmd);
+      return;
+    }
+    if (action === 'play-bgm') {
+      playEventBgm(cmd);
+      return;
+    }
+    if (
+      action === 'stop-bgm' ||
+      action === 'resume' ||
+      action === 'pause' ||
+      action === 'stop' ||
+      action === 'next'
+    ) {
+      stopEventBgm();
+    }
+  }
+
+  function bindInGameMusicEvents() {
+    if (eventBgmAudio) {
+      eventBgmAudio.addEventListener('ended', function () {
+        if (!eventBgm.active) return;
+        if (eventBgmAudio.loop) return;
+        stopEventBgm();
+      });
+      eventBgmAudio.addEventListener('error', function () {
+        if (!eventBgm.active) return;
+        stopEventBgm();
+      });
+    }
+    var sdk = window.lbPlugin;
+    if (!sdk || typeof sdk.on !== 'function') return;
+    try {
+      sdk.on('backend.event', function (evt) {
+        if (!evt || typeof evt !== 'object') return;
+        if (evt.channel === 'in-game.music') handleInGameMusicCommand(evt.payload);
+      });
+    } catch (_) {}
+  }
+
+  bindInGameMusicEvents();
+
+  // ---------------------------------------------------------------------------
+  // 对局内普通音乐（策略“不暂停”时，BP/对局期间由背景页独立播放器接管；
+  // 房间等非对局阶段仅预加载当前曲目 src，保持 paused，绝不主动出声）
+  // ---------------------------------------------------------------------------
+  var normal = {
+    inMatch: false,
+    policyResume: false,
+    active: false,
+    userPaused: false,
+    playing: false,
+    playingKnown: false,
+    track: null,
+    trackKey: '',
+    queue: [],
+    queueIndex: -1,
+    playMode: 'list',
+    volume: 0.8,
+    muted: false,
+    srcUrl: '',
+    pendingSeekMs: null,
+    leftKeys: {},
+    leftStateUpdatedAt: 0,
+    lastPolicyAt: 0,
+  };
+  var normalLastRawState = null;
+
+  function normalTrackUrl(track) {
+    if (!track || typeof track !== 'object') return '';
+    var base = (bridge && bridge.base) || '';
+    if (!base) return '';
+    var id = String(track.id || '');
+    var provider = String(track.provider || track.source || '').toLowerCase();
+    var path = '';
+    if (provider === 'local' || id.indexOf('local:') === 0) {
+      var localPath = String(track.localPath || '');
+      if (!localPath && id.indexOf('local:') === 0) {
+        try { localPath = decodeURIComponent(id.slice(6)); } catch (_) { localPath = id.slice(6); }
+      }
+      if (!localPath) return '';
+      path = '/api/local/audio?path=' + encodeURIComponent(localPath);
+    } else {
+      var key = String(track.cacheKey || '');
+      if (!key && id.indexOf('cache:') === 0) key = id.slice(6);
+      if (!key) key = id;
+      if (!key) return '';
+      path = '/api/audio/cache?key=' + encodeURIComponent(key);
+    }
+    if (bridge && typeof bridge.apiUrl === 'function') {
+      try {
+        var built = bridge.apiUrl(path);
+        if (built) return built;
+      } catch (_) {}
+    }
+    var token = (bridge && bridge.token) || '';
+    return base + path + (token ? '&token=' + encodeURIComponent(token) : '');
+  }
+
+  function parseNormalState(state) {
+    if (!state || typeof state !== 'object') return null;
+    var track = state.track && typeof state.track === 'object' ? state.track : null;
+    var queue = Array.isArray(state.queue)
+      ? state.queue.filter(function (t) { return t && typeof t === 'object'; })
+      : [];
+    var idx = Number(state.queueIndex);
+    if (!isFinite(idx) || idx < 0 || idx >= queue.length) idx = -1;
+    var key = trackKeyOf(track);
+    if (track) {
+      if (idx < 0 || trackKeyOf(queue[idx]) !== key) {
+        var found = -1;
+        for (var i = 0; i < queue.length; i += 1) {
+          if (trackKeyOf(queue[i]) === key) { found = i; break; }
+        }
+        if (found >= 0) idx = found;
+        else if (!queue.length) { queue = [track]; idx = 0; }
+        else if (idx < 0) idx = 0;
+      }
+    } else if (queue.length && idx >= 0) {
+      track = queue[idx];
+      key = trackKeyOf(track);
+    }
+    var playMode = state.playMode === 'single' || state.playMode === 'shuffle' ? state.playMode : 'list';
+    var vol = Number(state.volume);
+    if (!isFinite(vol)) vol = 0.8;
+    vol = Math.max(0, Math.min(1, vol));
+    var pos = Number(state.positionMs) || 0;
+    var upd = Number(state.updatedAt) || Date.now();
+    if (state.isPlaying) pos += Math.max(0, Date.now() - upd);
+    var dur = Number(state.durationMs) || (track && Number(track.duration)) || 0;
+    if (dur > 0) pos = Math.min(pos, dur);
+    return {
+      track: track,
+      trackKey: key,
+      queue: queue,
+      queueIndex: idx,
+      playMode: playMode,
+      volume: vol,
+      muted: !!state.muted,
+      isPlaying: !!state.isPlaying,
+      positionMs: Math.max(0, pos),
+      durationMs: dur,
+      updatedAt: upd,
+    };
+  }
+
+  function stateSnapshotFromPlayer() {
+    if (!player || typeof player !== 'object') return null;
+    return {
+      track: player.track,
+      isPlaying: player.isPlaying,
+      positionMs: player.positionMs,
+      durationMs: player.durationMs,
+      volume: normal.volume,
+      muted: normal.muted,
+      queue: normal.queue,
+      queueIndex: normal.queueIndex,
+      playMode: normal.playMode,
+      updatedAt: player.updatedAt,
+    };
+  }
+
+  function applyNormalVolume() {
+    if (!normalAudio) return;
+    try {
+      normalAudio.volume = Math.max(0, Math.min(1, Number(normal.volume)));
+    } catch (_) {}
+    try { normalAudio.muted = !!normal.muted; } catch (_) {}
+  }
+
+  function pauseNormalAudio() {
+    if (!normalAudio) return;
+    try { if (!normalAudio.paused) normalAudio.pause(); } catch (_) {}
+  }
+
+  function seekNormalMs(ms) {
+    if (!normalAudio) return false;
+    var sec = Math.max(0, (Number(ms) || 0) / 1000);
+    try {
+      var dur = Number(normalAudio.duration);
+      if (isFinite(dur) && dur > 0) sec = Math.min(sec, Math.max(0, dur - 0.05));
+      normalAudio.currentTime = sec;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function flushNormalPendingSeek() {
+    if (normal.pendingSeekMs == null) return true;
+    if (!normalAudio || normalAudio.readyState < 1) return false;
+    var ms = normal.pendingSeekMs;
+    normal.pendingSeekMs = null;
+    seekNormalMs(ms);
+    return true;
+  }
+
+  function loadNormalTrack(track, posMs) {
+    if (!normalAudio) return false;
+    var url = normalTrackUrl(track);
+    if (!url) {
+      normal.srcUrl = '';
+      normal.trackKey = '';
+      normal.track = null;
+      normal.pendingSeekMs = null;
+      pauseNormalAudio();
+      return false;
+    }
+    var pos = Math.max(0, Number(posMs) || 0);
+    normal.track = track;
+    normal.trackKey = trackKeyOf(track);
+    if (normal.srcUrl !== url) {
+      normal.srcUrl = url;
+      normal.pendingSeekMs = pos > 0 ? pos : null;
+      try { normalAudio.src = url; } catch (_) {}
+      try { normalAudio.load(); } catch (_) {}
+    } else if (pos > 0) {
+      if (!seekNormalMs(pos)) normal.pendingSeekMs = pos;
+    }
+    flushNormalPendingSeek();
+    applyNormalVolume();
+    return true;
+  }
+
+  function releaseNormalAudio() {
+    normal.pendingSeekMs = null;
+    normal.srcUrl = '';
+    normal.trackKey = '';
+    normal.track = null;
+    if (!normalAudio) return;
+    try { normalAudio.pause(); } catch (_) {}
+    var hadSrc = false;
+    try { hadSrc = !!normalAudio.getAttribute('src'); } catch (_) {}
+    if (hadSrc) {
+      try { normalAudio.removeAttribute('src'); } catch (_) {}
+      try { normalAudio.load(); } catch (_) {}
+    }
+  }
+
+  function syncNormalAudio() {
+    if (!normalAudio) return;
+    if (!normal.inMatch || !normal.policyResume || !normal.active) {
+      pauseNormalAudio();
+      return;
+    }
+    if (!normal.srcUrl) {
+      pauseNormalAudio();
+      return;
+    }
+    applyNormalVolume();
+    var desired = normal.playing && !normal.userPaused && !eventBgm.active;
+    if (!desired) {
+      pauseNormalAudio();
+      return;
+    }
+    if (!flushNormalPendingSeek()) return; // 等待元数据定位后再起播，避免从 0 开始
+    if (normalAudio.ended) {
+      try { normalAudio.currentTime = 0; } catch (_) {}
+    }
+    if (normalAudio.paused) {
+      try {
+        var pr = normalAudio.play();
+        if (pr && typeof pr.catch === 'function') pr.catch(function () {});
+      } catch (_) {}
+    }
+  }
+
+  function takeOverNormalFromState(rawState) {
+    var snap = parseNormalState(rawState);
+    normal.leftKeys = {};
+    normal.leftStateUpdatedAt = 0;
+    normal.playingKnown = false;
+    if (!snap) {
+      normal.playing = false;
+      pauseNormalAudio();
+      return false;
+    }
+    normal.queue = snap.queue.slice();
+    normal.queueIndex = snap.queueIndex;
+    normal.playMode = snap.playMode;
+    normal.volume = snap.volume;
+    normal.muted = snap.muted;
+    applyNormalVolume();
+    if (!snap.track) {
+      normal.track = null;
+      normal.trackKey = '';
+      normal.playing = false;
+      pauseNormalAudio();
+      return false;
+    }
+    normal.playing = snap.isPlaying;
+    normal.playingKnown = true;
+    loadNormalTrack(snap.track, snap.positionMs);
+    syncNormalAudio();
+    return true;
+  }
+
+  function enterMatchNormal() {
+    normal.inMatch = true;
+    normal.active = false;
+    normal.userPaused = false;
+    normal.playing = false;
+    normal.playingKnown = false;
+    normal.leftKeys = {};
+    if (normal.policyResume) {
+      normal.active = true;
+      takeOverNormalFromState(normalLastRawState || stateSnapshotFromPlayer());
+    } else {
+      pauseNormalAudio();
+    }
+  }
+
+  function leaveMatchNormal() {
+    normal.inMatch = false;
+    normal.active = false;
+    normal.userPaused = false;
+    normal.playing = false;
+    normal.playingKnown = false;
+    normal.leftKeys = {};
+    releaseNormalAudio();
+  }
+
+  function setNormalPolicy(cmd) {
+    if (!cmd || typeof cmd !== 'object') return;
+    var at = Number(cmd.at);
+    if (isFinite(at) && at > 0) {
+      if (normal.lastPolicyAt && at < normal.lastPolicyAt) return;
+      normal.lastPolicyAt = at;
+    }
+    var resume = cmd.ruleEnabled === true && cmd.pauseInGame === false;
+    if (resume === normal.policyResume) return;
+    normal.policyResume = resume;
+    if (!normal.inMatch) return;
+    if (resume) {
+      normal.userPaused = false;
+      normal.active = true;
+      takeOverNormalFromState(normalLastRawState || stateSnapshotFromPlayer());
+    } else {
+      normal.active = false;
+      normal.playing = false;
+      normal.playingKnown = false;
+      normal.userPaused = false;
+      normal.leftKeys = {};
+      pauseNormalAudio();
+    }
+  }
+
+  function handleToggleNormal() {
+    // 策略“暂停”或不在 BP/对局时忽略；仅影响本局
+    if (!normal.policyResume || !normal.inMatch) return;
+    if (!normal.active) {
+      normal.active = true;
+      takeOverNormalFromState(normalLastRawState || stateSnapshotFromPlayer());
+    }
+    var currentlyOn = normal.playing && !normal.userPaused;
+    if (currentlyOn) {
+      normal.userPaused = true;
+      pauseNormalAudio();
+      return;
+    }
+    normal.userPaused = false;
+    normal.playing = true;
+    normal.playingKnown = true;
+    if (!normal.srcUrl) {
+      var snap = parseNormalState(normalLastRawState);
+      if (snap && snap.track) {
+        normal.queue = snap.queue.slice();
+        if (snap.queueIndex >= 0) normal.queueIndex = snap.queueIndex;
+        normal.playMode = snap.playMode;
+        normal.volume = snap.volume;
+        normal.muted = snap.muted;
+        loadNormalTrack(snap.track, snap.positionMs);
+      }
+    }
+    syncNormalAudio();
+  }
+
+  function advanceNormalTrack() {
+    var queue = normal.queue || [];
+    if (!queue.length) {
+      normal.playing = false;
+      pauseNormalAudio();
+      return;
+    }
+    var idx = normal.queueIndex;
+    if (idx < 0 || idx >= queue.length) idx = 0;
+    if (normal.playMode === 'single') {
+      if (!normal.srcUrl) {
+        loadNormalTrack(queue[idx], 0);
+      } else {
+        try { normalAudio.currentTime = 0; } catch (_) {}
+      }
+      syncNormalAudio();
+      return;
+    }
+    var nextIdx = -1;
+    if (normal.playMode === 'shuffle') {
+      if (queue.length === 1) nextIdx = 0;
+      else {
+        var r = Math.floor(Math.random() * (queue.length - 1));
+        nextIdx = r >= idx ? r + 1 : r;
+      }
+    } else {
+      nextIdx = idx + 1;
+      if (nextIdx >= queue.length) {
+        normal.playing = false;
+        normal.queueIndex = idx;
+        pauseNormalAudio();
+        return;
+      }
+    }
+    var prevKey = trackKeyOf(normal.track);
+    if (prevKey) normal.leftKeys[prevKey] = true;
+    normal.leftStateUpdatedAt = normalLastRawState ? Number(normalLastRawState.updatedAt) || 0 : 0;
+    normal.queueIndex = nextIdx;
+    normal.playing = true;
+    normal.playingKnown = true;
+    loadNormalTrack(queue[nextIdx], 0);
+    syncNormalAudio();
+  }
+
+  function handleNormalEnded() {
+    if (!normal.inMatch || !normal.policyResume || !normal.active) return;
+    if (!normal.playing || normal.userPaused) return;
+    advanceNormalTrack();
+  }
+
+  function handleNormalState(rawState) {
+    normalLastRawState = rawState;
+    if (!normalAudio) return;
+    var snap = parseNormalState(rawState);
+    if (!snap) return;
+    if (!normal.inMatch) {
+      // 房间阶段：只预加载当前曲目 src 做预热，保持 paused，绝不主动出声
+      if (snap.track) {
+        var url = normalTrackUrl(snap.track);
+        if (url) {
+          normal.volume = snap.volume;
+          normal.muted = snap.muted;
+          if (normal.srcUrl !== url) {
+            normal.track = snap.track;
+            normal.trackKey = snap.trackKey;
+            normal.srcUrl = url;
+            normal.pendingSeekMs = null;
+            try { normalAudio.src = url; } catch (_) {}
+            try { normalAudio.load(); } catch (_) {}
+          }
+          applyNormalVolume();
+        }
+      }
+      return;
+    }
+    if (!normal.active || !normal.policyResume) return;
+    if (!snap.track) {
+      if (!normal.playing) pauseNormalAudio();
+      return;
+    }
+    if (snap.trackKey !== normal.trackKey) {
+      var rawUpdatedAt = Number(rawState && rawState.updatedAt) || 0;
+      if (
+        normal.leftKeys[snap.trackKey] &&
+        (!snap.isPlaying || rawUpdatedAt === normal.leftStateUpdatedAt)
+      ) {
+        // 后端状态仍停留在本局内已自动切走的旧曲目（未产生新的外部更新），忽略
+        return;
+      }
+      normal.queue = snap.queue.slice();
+      normal.queueIndex = snap.queueIndex;
+      normal.playMode = snap.playMode;
+      normal.volume = snap.volume;
+      normal.muted = snap.muted;
+      normal.playing = snap.isPlaying;
+      normal.playingKnown = true;
+      loadNormalTrack(snap.track, snap.positionMs);
+      syncNormalAudio();
+      return;
+    }
+    if (!normal.playingKnown) {
+      normal.playing = snap.isPlaying;
+      normal.playingKnown = true;
+    }
+    normal.playMode = snap.playMode;
+    var volChanged = Math.abs(snap.volume - normal.volume) > 0.001 || snap.muted !== normal.muted;
+    normal.volume = snap.volume;
+    normal.muted = snap.muted;
+    if (volChanged) applyNormalVolume();
+    // 队列以包含当前曲目的最新列表为准，索引按当前曲目 key 重新定位，避免覆盖本地自动切歌后的索引
+    if (snap.queue.length) {
+      var curKey = trackKeyOf(normal.track);
+      var found = -1;
+      for (var i = 0; i < snap.queue.length; i += 1) {
+        if (trackKeyOf(snap.queue[i]) === curKey) { found = i; break; }
+      }
+      if (found >= 0) {
+        normal.queue = snap.queue.slice();
+        normal.queueIndex = found;
+      }
+    }
+    if (!normal.srcUrl && snap.track) {
+      loadNormalTrack(snap.track, snap.positionMs);
+    }
+    syncNormalAudio();
+  }
+
+  function bindNormalAudioEvents() {
+    if (!normalAudio) return;
+    normalAudio.addEventListener('loadedmetadata', function () {
+      flushNormalPendingSeek();
+      syncNormalAudio();
+    });
+    normalAudio.addEventListener('canplay', function () {
+      flushNormalPendingSeek();
+      syncNormalAudio();
+    });
+    normalAudio.addEventListener('ended', function () {
+      handleNormalEnded();
+    });
+    normalAudio.addEventListener('error', function () {
+      if (!normal.inMatch || !normal.active) return;
+      // 加载/解码失败时不自动切歌，避免坏文件导致无限跳转
+      pauseNormalAudio();
+    });
+  }
+
+  bindNormalAudioEvents();
+
+  // ---------------------------------------------------------------------------
+  // 阶段上下文（BP / 对局中仅保留音频运行时：暂停视觉渲染，事件 BGM 不受影响）
+  // ---------------------------------------------------------------------------
+  var stageRuntime = { runtimeOnly: false };
+
+  function isRuntimeOnlyContext(ctx) {
+    if (!ctx || typeof ctx !== 'object') return false;
+    if (ctx.inBp === true || ctx.inGame === true) return true;
+    return ctx.stage === 'bp' || ctx.stage === 'ingame';
+  }
+
+  function startLyricTimer() {
+    if (lyricTimer || stageRuntime.runtimeOnly) return;
+    lyricTimer = setInterval(function () {
+      syncLyrics(false);
+      syncMvPlayback(false);
+    }, 100);
+  }
+
+  function stopLyricTimer() {
+    if (lyricTimer) {
+      clearInterval(lyricTimer);
+      lyricTimer = 0;
+    }
+  }
+
+  function enterRuntimeOnly() {
+    if (renderer && typeof renderer.setPaused === 'function') {
+      try { renderer.setPaused(true); } catch (_) {}
+    }
+    if (canvas) {
+      try { canvas.style.visibility = 'hidden'; } catch (_) {}
+    }
+    if (mvVideo) {
+      try { mvVideo.pause(); } catch (_) {}
+      try { mvVideo.style.display = 'none'; } catch (_) {}
+    }
+    if (lyricsRoot) {
+      try { lyricsRoot.classList.add('is-hidden'); } catch (_) {}
+    }
+    stopLyricTimer();
+    clearMvRetryTimer();
+  }
+
+  function leaveRuntimeOnly() {
+    if (canvas) {
+      try { canvas.style.visibility = ''; } catch (_) {}
+    }
+    if (mvVideo) {
+      try { mvVideo.style.display = ''; } catch (_) {}
+    }
+    if (renderer && typeof renderer.setPaused === 'function') {
+      if (!mv.active) {
+        try { renderer.setPaused(false); } catch (_) {}
+      }
+    }
+    syncLyrics(true);
+    syncMvPlayback(true);
+    startLyricTimer();
+    // 阶段内跳过的 MV 解析在离开后补一次
+    var track = player.track;
+    if (
+      track &&
+      !mv.active &&
+      !mv.resolving &&
+      isMvEligibleTrack(track) &&
+      !(mv.noMvKey && mv.noMvKey === trackKeyOf(track))
+    ) {
+      requestMvForTrack(track);
+    }
+  }
+
+  function applyStageContext(ctx) {
+    var next = isRuntimeOnlyContext(ctx);
+    if (next === stageRuntime.runtimeOnly) return;
+    stageRuntime.runtimeOnly = next;
+    try {
+      if (next) {
+        enterRuntimeOnly();
+        enterMatchNormal();
+      } else {
+        leaveMatchNormal();
+        leaveRuntimeOnly();
+      }
+    } catch (_) {}
+  }
+
+  function bindStageContext() {
+    var sdk = window.lbPlugin;
+    if (!sdk) return;
+    try {
+      var onContext = function (ctx) { applyStageContext(ctx); };
+      var readContext = function () {
+        try {
+          return typeof sdk.getContext === 'function' ? sdk.getContext() : null;
+        } catch (_) {
+          return null;
+        }
+      };
+      if (typeof sdk.on === 'function') {
+        try { sdk.on('context', onContext); } catch (_) {}
+      }
+      if (sdk.ready && typeof sdk.ready.then === 'function') {
+        sdk.ready.then(function (init) {
+          try {
+            var ctx = (init && init.context) || readContext();
+            if (ctx) applyStageContext(ctx);
+          } catch (_) {}
+        }).catch(function () {});
+      } else {
+        var initial = readContext();
+        if (initial) applyStageContext(initial);
+      }
+    } catch (_) {}
+  }
+
+  bindStageContext();
 
   var MV_RESOLVE_TIMEOUT_MS = 5000;
   var MV_LOAD_TIMEOUT_MS = 12000;
@@ -218,6 +962,7 @@
         loadLyric(player.track);
         syncMvForTrack(player.track);
       }
+      handleNormalState(state);
     }).catch(function () {});
   }
 
@@ -324,6 +1069,7 @@
   }
 
   function scheduleMvRetry(track, delay) {
+    if (stageRuntime.runtimeOnly) return;
     if (!track || !isMvEligibleTrack(track)) return;
     if (mv.retryCount >= MV_MAX_RETRIES) return;
     clearMvRetryTimer();
@@ -363,7 +1109,7 @@
       mv.releasing = false;
     }
     if (canvas) canvas.classList.remove('is-hidden');
-    if (renderer && typeof renderer.setPaused === 'function') {
+    if (renderer && typeof renderer.setPaused === 'function' && !stageRuntime.runtimeOnly) {
       try { renderer.setPaused(false); } catch (_) {}
     }
     syncLyrics(true);
@@ -420,6 +1166,12 @@
 
   // 跟随播放器播放/暂停/进度；仅当偏差超过阈值才小幅校正
   function syncMvPlayback(force) {
+    if (stageRuntime.runtimeOnly) {
+      if (mvVideo && !mvVideo.paused) {
+        try { mvVideo.pause(); } catch (_) {}
+      }
+      return;
+    }
     if (!mvVideo || !mv.active) return;
     if (!mvVideo.muted) {
       try { mvVideo.muted = true; } catch (_) {}
@@ -495,6 +1247,7 @@
   }
 
   function requestMvForTrack(track) {
+    if (stageRuntime.runtimeOnly) return;
     if (!track || !isMvEligibleTrack(track) || !bridge || typeof bridge.api !== 'function') return;
     var title = String(track.name || track.title || '').trim();
     var artist = String(track.artist || '').trim();
@@ -530,6 +1283,7 @@
   }
 
   function retryMvWhenVisible() {
+    if (stageRuntime.runtimeOnly) return;
     if (document.hidden) return;
     if (mv.active || mv.resolving) return;
     var track = player.track;
@@ -553,6 +1307,10 @@
 
   function syncLyrics(force) {
     if (!lyricsRoot) return;
+    if (stageRuntime.runtimeOnly) {
+      lyricsRoot.classList.add('is-hidden');
+      return;
+    }
     var a = renderer && typeof renderer.getAnalysis === 'function' ? renderer.getAnalysis() : null;
     var playing = !!(player.isPlaying || (a && a.playing));
     lyricsRoot.classList.toggle('is-paused', !playing);
@@ -639,6 +1397,9 @@
         getSettings: function () { return settings; },
         reducedMotion: reducedMotion,
       });
+      if (stageRuntime.runtimeOnly && renderer && typeof renderer.setPaused === 'function') {
+        try { renderer.setPaused(true); } catch (_) {}
+      }
     }
 
     if (bridge) {
@@ -654,15 +1415,14 @@
       setInterval(pollState, 1000);
     }
 
-    lyricTimer = setInterval(function () {
-      syncLyrics(false);
-      syncMvPlayback(false);
-    }, 100);
+    startLyricTimer();
 
     document.addEventListener('visibilitychange', retryMvWhenVisible);
     window.addEventListener('pageshow', retryMvWhenVisible);
 
     window.addEventListener('pagehide', function () {
+      stopEventBgm(true);
+      leaveMatchNormal();
       document.removeEventListener('visibilitychange', retryMvWhenVisible);
       window.removeEventListener('pageshow', retryMvWhenVisible);
       if (settingsTimer) {

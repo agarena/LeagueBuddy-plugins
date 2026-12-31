@@ -149,6 +149,27 @@ async function start() {
   }
   send({ type: 'ready' });
 
+  // ready 后读取本插件对局规则并同步对局内音乐策略（失败时安静降级为默认暂停）
+  if (service && typeof service.syncInGameRules === 'function') {
+    service.syncInGameRules().catch((err) => {
+      log('warn', '同步对局音乐策略失败：' + ((err && err.message) || err));
+    });
+  }
+
+  // 订阅局内事件：后端感知本人阵亡/复活/换局（宿主规则调用能力时也带事件，订阅作为双保险）。
+  // 不阻塞 ready，也不因宿主不支持/拒绝而影响插件启动。
+  hostRequest('events.subscribe', {
+    events: ['game.multikill', 'player.death', 'player.respawn', 'game.started', 'game.ended'],
+  })
+    .then((res) => {
+      if (res && Array.isArray(res.rejected) && res.rejected.length) {
+        log('warn', '部分局内事件订阅被拒绝：' + res.rejected.join(', '));
+      }
+    })
+    .catch((err) => {
+      log('warn', '订阅局内事件失败（宿主可能不支持或未启用 events:in-game）：' + ((err && err.message) || err));
+    });
+
   process.on('message', async (msg) => {
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'host-response') {
@@ -162,6 +183,9 @@ async function start() {
           service.clearCache();
         } catch (_) {}
       }
+      try {
+        if (service && typeof service.handleHostEvent === 'function') service.handleHostEvent(name, msg.payload);
+      } catch (_) {}
       return;
     }
     if (msg.type !== 'request') return;
@@ -210,6 +234,10 @@ async function start() {
           shutdown(0);
           return;
         default:
+          if (method.startsWith('capability.')) {
+            result = await service.handleCapability(method.slice('capability.'.length), params);
+            break;
+          }
           throw Object.assign(new Error('未知方法：' + method), { code: 'METHOD_NOT_FOUND' });
       }
       send({ type: 'response', id, result });

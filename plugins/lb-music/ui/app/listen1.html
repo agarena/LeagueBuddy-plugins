@@ -80,22 +80,32 @@
     <div class="lb-panel-shell" ng-controller="LbPanelController as vm" ng-init="vm.init()" ng-cloak>
       <div class="lb-panel-root lb-queue-root" ng-if="vm.isPanel && vm.isQueueMode">
         <div class="lb-queue-head">
-          <span class="lb-queue-title">当前播放列表</span>
-          <span class="lb-queue-count" ng-if="vm.queue.length">{{ vm.queue.length }} 首</span>
+          <span class="lb-queue-count">{{ vm.queue.length }} 首</span>
+          <span class="lb-queue-now" ng-if="vm.queueIndex >= 0">{{ vm.queueIndex + 1 }} / {{ vm.queue.length }}</span>
         </div>
         <div class="lb-queue-list">
-          <div class="lb-empty-hint" ng-if="!vm.queue.length">暂无播放列表</div>
+          <div class="lb-queue-empty" ng-if="!vm.queue.length">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+            <span>暂无播放列表</span>
+          </div>
           <div
             class="lb-queue-row"
             ng-repeat="song in vm.queue track by $index"
             ng-class="{'lb-current': vm.queueIndex === $index}"
+            ng-click="vm.playQueueSong($index, $event)"
+            title="点击播放"
           >
             <span class="lb-queue-index">
               <span class="lb-eq" ng-if="vm.queueIndex === $index"><i></i><i></i><i></i></span>
               <span ng-if="vm.queueIndex !== $index">{{ $index + 1 }}</span>
             </span>
-            <span class="lb-queue-title-text">{{ song.title || song.name }}</span>
-            <span class="lb-queue-artist">{{ song.artist }}</span>
+            <span class="lb-queue-meta">
+              <span class="lb-queue-title-text">{{ song.title || song.name || '未知歌曲' }}</span>
+              <span class="lb-queue-artist">{{ song.artist || '未知歌手' }}</span>
+            </span>
+            <span class="lb-queue-action" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"></path></svg>
+            </span>
           </div>
         </div>
       </div>
@@ -259,6 +269,72 @@
               </div>
             </div>
           </div>
+
+          <!-- 对局事件视图 -->
+          <div class="lb-panel-view" ng-if="vm.view === 'events'">
+            <div class="lb-view-title">
+              <span>对局事件</span>
+              <span class="lb-view-sub">五杀、阵亡、复活时自动控制音乐</span>
+            </div>
+            <div class="lb-event-note" ng-if="vm.eventRulesUnavailable">当前环境未启用对局事件规则服务</div>
+            <div class="lb-event-note" ng-if="vm.eventRulesLoading && !vm.eventRules.length">正在加载规则...</div>
+            <div class="lb-event-error" ng-if="vm.eventRulesError">{{ vm.eventRulesError }}</div>
+            <div class="lb-event-list" ng-if="vm.eventRules.length">
+              <div
+                class="lb-event-card"
+                ng-repeat="rule in vm.eventRules track by rule.id"
+                ng-class="{'lb-off': !rule.enabled}"
+              >
+                <div class="lb-event-card-main">
+                  <div class="lb-event-head">
+                    <span class="lb-event-badge">{{ vm.ruleBadge(rule) }}</span>
+                    <span class="lb-event-name">{{ rule.name }}</span>
+                    <div
+                      class="lb-switch"
+                      ng-class="{'lb-on': rule.enabled}"
+                      ng-click="vm.toggleEventRule(rule)"
+                      role="switch"
+                      aria-checked="{{ rule.enabled }}"
+                      title="{{ rule.enabled ? '点击关闭' : '点击开启' }}"
+                    ></div>
+                  </div>
+                  <div class="lb-event-desc">{{ vm.eventRuleSummary(rule) }}</div>
+                  <div class="lb-event-param-row" ng-if="vm.hasRulePauseInGame(rule)">
+                    <span class="lb-event-param-label">进入BP后暂停</span>
+                    <div
+                      class="lb-switch"
+                      ng-class="{'lb-on': vm.rulePauseInGame(rule)}"
+                      ng-click="vm.onEventPauseInGameToggle(rule)"
+                      role="switch"
+                      aria-checked="{{ vm.rulePauseInGame(rule) }}"
+                      title="{{ vm.rulePauseInGame(rule) ? '点击改为不暂停' : '点击改为暂停' }}"
+                    ></div>
+                    <span class="lb-event-param-val">{{ vm.rulePauseInGame(rule) ? '暂停' : '不暂停' }}</span>
+                  </div>
+                  <div class="lb-event-param-row" ng-if="vm.hasRuleVolume(rule)">
+                    <span class="lb-event-param-label">音量</span>
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      step="1"
+                      ng-model="rule.volume"
+                      ng-change="vm.onEventVolumeChange(rule)"
+                      aria-label="事件 BGM 音量"
+                    />
+                    <span class="lb-event-param-val">{{ rule.volume }}</span>
+                  </div>
+                  <div class="lb-event-shortcut-row" ng-if="vm.hasRuleShortcut(rule)">
+                    <span class="lb-event-param-label">快捷键</span>
+                    <span class="lb-event-shortcut">{{ vm.ruleShortcutLabel(rule) }}</span>
+                    <span class="lb-event-shortcut-hint">可在宿主发送页修改</span>
+                  </div>
+                </div>
+                <button class="lb-event-reset" ng-click="vm.resetEventRule(rule)">恢复默认</button>
+              </div>
+            </div>
+            <div class="lb-event-note" ng-if="vm.eventRulesAvailable && !vm.eventRulesLoading && !vm.eventRules.length && !vm.eventRulesError">暂无对局事件规则</div>
+          </div>
         </div>
 
         <!-- 底部栏 -->
@@ -301,6 +377,14 @@
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="m21 15-5-5L5 20"></path></svg>
             <span>{{ vm.view === 'bg' ? '返回歌单' : '背景设置' }}</span>
+          </button>
+          <button
+            class="lb-pill-btn"
+            ng-class="{'lb-active': vm.view === 'events'}"
+            ng-click="vm.toggleEvents()"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
+            <span>{{ vm.view === 'events' ? '返回歌单' : '对局事件' }}</span>
           </button>
         </div>
 

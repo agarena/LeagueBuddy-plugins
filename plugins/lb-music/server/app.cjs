@@ -14,6 +14,8 @@ const crypto = require('crypto');
 const config = require('./config.cjs');
 const libraryApi = require('./library-api.cjs');
 const bundledContent = require('./bundled-content.cjs');
+const localMusic = require('./local-music.cjs');
+const { serveFileWithRange, audioContentTypeForExt } = require('./media.cjs');
 const {
   UA,
   ensureDir,
@@ -211,6 +213,398 @@ function createService({ dataDir, cacheDir, pluginDir, hostRequest, log, api }) 
     try {
       uiEventSink(channel, payload);
     } catch (_) {}
+  }
+
+  // -------------------------------------------------------------------------
+  // 对局事件自动音乐控制（宿主规则调用 capability.*，本插件只下发命令给前端执行）
+  // 前端命令契约：ui-event channel = 'in-game.music'，payload 见 buildEventMusicCommand
+  // BGM 文件约定：local-music/BGM/五杀-RISE高潮.mp3、local-music/BGM/阵亡-一剪梅雪花飘飘.mp3
+  // -------------------------------------------------------------------------
+  const EVENT_BGM_DIR = 'BGM';
+  const EVENT_BGM_CLIPS = {
+    multikill: { preferred: '五杀-RISE高潮.mp3', prefixes: ['五杀'], keywords: ['五杀', 'RISE'] },
+    death: { preferred: '阵亡-一剪梅雪花飘飘.mp3', prefixes: ['阵亡'], keywords: ['阵亡', '一剪梅'] },
+  };
+  const inGameMusic = {
+    dead: false,
+    gameId: '',
+    deadSinceGameTime: null,
+    aliveSinceGameTime: null,
+    respawnRemaining: null,
+    respawnAt: null,
+    deadUntil: 0,
+    deadTimer: null,
+    commandSeq: 0,
+    // 对局内普通音乐策略缓存（宿主规则 events.rules.*）
+    rules: [],
+    policy: { ruleId: 'lb-music:in-game-music', pauseInGame: true, ruleEnabled: true },
+  };
+
+  function findPluginRuleBySuffix(rules, suffix) {
+    if (!Array.isArray(rules)) return null;
+    const tail = ':' + suffix;
+    return rules.find((r) => r && typeof r.id === 'string' && (r.id === suffix || r.id.endsWith(tail))) || null;
+  }
+
+  // 只有规则 enabled===true 且 params.pauseInGame===false 才算“不暂停”，其余一律按“暂停”处理
+  function computeInGamePolicy(rules) {
+    const rule = findPluginRuleBySuffix(rules, 'in-game-music');
+    const params = rule && rule.params && typeof rule.params === 'object' ? rule.params : {};
+    return {
+      ruleId: rule && rule.id ? String(rule.id) : 'lb-music:in-game-music',
+      pauseInGame: params.pauseInGame === false ? false : true,
+      ruleEnabled: !!(rule && rule.enabled === true),
+    };
+  }
+
+  function setInGamePolicyFromRules(rules) {
+    inGameMusic.rules = Array.isArray(rules) ? rules : [];
+    const policy = computeInGamePolicy(inGameMusic.rules);
+    inGameMusic.policy = policy;
+    return buildEventMusicCommand('in-game-policy', policy);
+  }
+
+  async function syncInGameRules() {
+    if (typeof hostRequest !== 'function') return null;
+    try {
+      const res = await hostRequest('events.rules.list', {});
+      const rules = res && Array.isArray(res.rules) ? res.rules : [];
+      return setInGamePolicyFromRules(rules);
+    } catch (err) {
+      logger('warn', '[event-music] 读取对局规则失败（按默认暂停策略处理）：' + ((err && err.message) || err));
+      return null;
+    }
+  }
+
+  function normalizeBgmClip(value) {
+    const key = String(value == null ? '' : value).trim().toLowerCase();
+    return Object.prototype.hasOwnProperty.call(EVENT_BGM_CLIPS, key) ? key : '';
+  }
+
+  function resolveEventBgmFile(clip) {
+    const key = normalizeBgmClip(clip);
+    const spec = key ? EVENT_BGM_CLIPS[key] : null;
+    if (!spec) return null;
+    const exts = localMusic.AUDIO_EXTS;
+    const dirs = [
+      path.join(config.paths.localMusicDir, EVENT_BGM_DIR),
+      path.join(config.paths.pluginDir, 'bundled', 'local-music', EVENT_BGM_DIR),
+    ];
+    for (const dir of dirs) {
+      let entries = [];
+      try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { continue; }
+      const files = entries
+        .filter((e) => e.isFile() && !e.isSymbolicLink() && exts.includes(path.extname(e.name).slice(1).toLowerCase()))
+        .map((e) => e.name)
+        .sort((a, b) => a.localeCompare(b));
+      if (!files.length) continue;
+      let picked = files.find((f) => f === spec.preferred) || '';
+      if (!picked) picked = files.find((f) => spec.prefixes.some((p) => f.startsWith(p))) || '';
+      if (!picked) picked = files.find((f) => spec.keywords.some((k) => f.includes(k))) || '';
+      if (picked) return { full: path.join(dir, picked), file: picked, clip: key };
+    }
+    return null;
+  }
+
+  function eventBgmUrl(clip) {
+    const addr = server && typeof server.address === 'function' ? server.address() : null;
+    const port = addr && addr.port ? addr.port : 0;
+    const base = port ? 'http://127.0.0.1:' + port : '';
+    return base + '/api/event-bgm/audio?clip=' + encodeURIComponent(clip) + '&token=' + encodeURIComponent(token);
+  }
+
+  function clearDeadTimer() {
+    if (inGameMusic.deadTimer) {
+      clearTimeout(inGameMusic.deadTimer);
+      inGameMusic.deadTimer = null;
+    }
+  }
+
+  function resetInGameMusicState() {
+    clearDeadTimer();
+    inGameMusic.dead = false;
+    inGameMusic.gameId = '';
+    inGameMusic.deadSinceGameTime = null;
+    inGameMusic.aliveSinceGameTime = null;
+    inGameMusic.respawnRemaining = null;
+    inGameMusic.respawnAt = null;
+    inGameMusic.deadUntil = 0;
+  }
+
+  function scheduleDeadAutoClear(atMs) {
+    clearDeadTimer();
+    if (!Number.isFinite(atMs) || atMs <= 0) return;
+    const delay = Math.max(0, atMs - Date.now()) + 2000;
+    inGameMusic.deadTimer = setTimeout(() => {
+      inGameMusic.deadTimer = null;
+      inGameMusic.dead = false;
+    }, Math.min(delay, 30 * 60 * 1000));
+    if (inGameMusic.deadTimer.unref) inGameMusic.deadTimer.unref();
+  }
+
+  function eventPlayerIsSelf(event) {
+    return !!(event && event.player && event.player.isSelf === true);
+  }
+
+  function eventHasNonSelfPlayer(event) {
+    return !!(event && event.player && event.player.isSelf !== true);
+  }
+
+  function applyInGameEvent(event) {
+    if (!event || typeof event !== 'object') return;
+    const type = String(event.type || '');
+    const gameId = typeof event.gameId === 'string' ? event.gameId : '';
+    if (type === 'game.started' || type === 'game.ended') {
+      resetInGameMusicState();
+      if (type === 'game.started' && gameId) inGameMusic.gameId = gameId;
+      return;
+    }
+    if (gameId && inGameMusic.gameId && gameId !== inGameMusic.gameId) {
+      resetInGameMusicState();
+    }
+    if (gameId) inGameMusic.gameId = gameId;
+    const gtRaw = Number(event.gameTime);
+    const gt = Number.isFinite(gtRaw) ? gtRaw : null;
+    if (type === 'player.death' && eventPlayerIsSelf(event)) {
+      const now = Date.now();
+      inGameMusic.dead = true;
+      inGameMusic.deadSinceGameTime = gt;
+      inGameMusic.aliveSinceGameTime = null;
+      const remRaw = Number(event.respawnRemaining);
+      const remaining = Number.isFinite(remRaw) && remRaw >= 0 ? remRaw : null;
+      const atRaw = Number(event.respawnAt);
+      const respawnAt = Number.isFinite(atRaw) && atRaw > 0
+        ? atRaw
+        : (remaining != null ? now + Math.round(remaining * 1000) : null);
+      inGameMusic.respawnRemaining = remaining;
+      inGameMusic.respawnAt = respawnAt;
+      inGameMusic.deadUntil = respawnAt || 0;
+      scheduleDeadAutoClear(respawnAt || 0);
+      return;
+    }
+    if (type === 'player.respawn' && eventPlayerIsSelf(event)) {
+      inGameMusic.dead = false;
+      inGameMusic.aliveSinceGameTime = gt != null ? gt : null;
+      if (gt == null) inGameMusic.deadSinceGameTime = null;
+      inGameMusic.deadUntil = 0;
+      clearDeadTimer();
+    }
+  }
+
+  function isEventDuringDeath(event) {
+    if (!event || typeof event !== 'object') return false;
+    const gameId = typeof event.gameId === 'string' ? event.gameId : '';
+    if (inGameMusic.gameId && gameId && gameId !== inGameMusic.gameId) return false;
+    const gtRaw = Number(event.gameTime);
+    const gt = Number.isFinite(gtRaw) ? gtRaw : null;
+    if (inGameMusic.deadSinceGameTime != null && gt != null) {
+      if (gt >= inGameMusic.deadSinceGameTime && (inGameMusic.aliveSinceGameTime == null || gt < inGameMusic.aliveSinceGameTime)) {
+        return true;
+      }
+      if (gt < inGameMusic.deadSinceGameTime) return false;
+    }
+    if (inGameMusic.dead) {
+      if (inGameMusic.deadUntil && Date.now() > inGameMusic.deadUntil + 2000) {
+        inGameMusic.dead = false;
+        return false;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function clampVolume(value, fallback) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(0, Math.min(100, Math.round(n)));
+  }
+
+  function capabilityEventMeta(event, ruleId) {
+    const ev = event && typeof event === 'object' ? event : {};
+    return {
+      ruleId: String(ruleId || ''),
+      eventType: String(ev.type || ''),
+      eventId: ev.eventId == null ? null : ev.eventId,
+      gameId: typeof ev.gameId === 'string' ? ev.gameId : '',
+    };
+  }
+
+  function buildEventMusicCommand(action, extra) {
+    const e = extra && typeof extra === 'object' ? extra : {};
+    inGameMusic.commandSeq += 1;
+    const cmd = {
+      id: 'music-cmd-' + Date.now() + '-' + inGameMusic.commandSeq,
+      action: String(action),
+      ruleId: e.ruleId || '',
+      eventType: e.eventType || '',
+      eventId: e.eventId == null ? null : e.eventId,
+      gameId: e.gameId || '',
+      clip: e.clip || null,
+      url: e.url || null,
+      file: e.file || null,
+      volume: clampVolume(e.volume, 80),
+      loop: e.loop === true,
+      restore: e.restore === true,
+      durationMs: Number.isFinite(e.durationMs) ? Math.max(0, Math.round(e.durationMs)) : null,
+      respawnRemaining: Number.isFinite(e.respawnRemaining) ? e.respawnRemaining : null,
+      respawnAt: Number.isFinite(e.respawnAt) ? e.respawnAt : null,
+      mode: e.mode || null,
+      at: Date.now(),
+    };
+    if (action === 'in-game-policy') {
+      cmd.pauseInGame = e.pauseInGame !== false;
+      cmd.ruleEnabled = e.ruleEnabled === true;
+    } else if (action === 'toggle-normal') {
+      cmd.trigger = e.trigger || 'shortcut';
+    }
+    broadcast('in-game.music', cmd);
+    return cmd;
+  }
+
+  function skipCapability(code, message) {
+    return { ok: true, skipped: code, message };
+  }
+
+  async function handleEventCapability(id, payload) {
+    const capId = String(id == null ? '' : id).trim();
+    const p = payload && typeof payload === 'object' ? payload : {};
+    const event = p.event && typeof p.event === 'object' ? p.event : null;
+    const params = p.params && typeof p.params === 'object' ? p.params : {};
+    const ruleId = String(p.ruleId || '');
+    try {
+      if (event) applyInGameEvent(event);
+      const meta = capabilityEventMeta(event, ruleId);
+
+      if (capId === 'music.in-game-policy') {
+        const cachedRule = findPluginRuleBySuffix(inGameMusic.rules, 'in-game-music');
+        const ruleEnabled = cachedRule
+          ? cachedRule.enabled === true
+          : inGameMusic.policy.ruleEnabled === true;
+        const pauseRaw = Object.prototype.hasOwnProperty.call(params, 'pauseInGame')
+          ? params.pauseInGame
+          : inGameMusic.policy.pauseInGame;
+        const policy = {
+          ruleId: ruleId || (cachedRule && cachedRule.id) || inGameMusic.policy.ruleId,
+          pauseInGame: pauseRaw === false ? false : true,
+          ruleEnabled,
+        };
+        inGameMusic.policy = policy;
+        buildEventMusicCommand('in-game-policy', policy);
+        return {
+          ok: true,
+          message: policy.pauseInGame ? '已同步对局内暂停音乐策略' : '已同步对局内继续播放策略',
+        };
+      }
+
+      if (capId === 'music.toggle') {
+        if (String(p.trigger || '') !== 'shortcut') {
+          return { ok: false, message: 'music.toggle 仅支持快捷键触发' };
+        }
+        buildEventMusicCommand('toggle-normal', Object.assign({}, meta, { trigger: 'shortcut' }));
+        return { ok: true, message: '已发送切换指令' };
+      }
+
+      if (capId === 'music-next') {
+        if (eventHasNonSelfPlayer(event)) return skipCapability('not-self', '非本人事件，已跳过');
+        buildEventMusicCommand('next', Object.assign({}, meta, { volume: params.volume }));
+        return { ok: true, message: '已下发切歌命令' };
+      }
+
+      if (capId === 'music-stop') {
+        if (eventHasNonSelfPlayer(event)) return skipCapability('not-self', '非本人事件，已跳过');
+        const modeRaw = String(params.mode || 'pause').trim().toLowerCase();
+        const mode = modeRaw === 'stop' ? 'stop' : (modeRaw === 'restore' ? 'restore' : 'pause');
+        if (mode === 'restore') {
+          buildEventMusicCommand('resume', Object.assign({}, meta, {
+            clip: 'death', restore: true, mode: 'restore', volume: params.volume,
+          }));
+          return { ok: true, message: '已下发停止阵亡 BGM 并恢复播放命令' };
+        }
+        buildEventMusicCommand(mode === 'stop' ? 'stop' : 'pause', Object.assign({}, meta, {
+          mode, volume: params.volume,
+        }));
+        return { ok: true, message: mode === 'stop' ? '已下发停止播放命令' : '已下发暂停播放命令' };
+      }
+
+      if (capId === 'music-play') {
+        if (eventHasNonSelfPlayer(event)) return skipCapability('not-self', '非本人事件，已跳过');
+        const rawClip = String(params.clip == null ? '' : params.clip).trim().toLowerCase();
+        let clip = normalizeBgmClip(rawClip);
+        if (!clip && !rawClip) {
+          const et = meta.eventType;
+          if (et === 'game.multikill') clip = 'multikill';
+          else if (et === 'player.death') clip = 'death';
+          else if (et === 'player.respawn') clip = 'resume';
+        }
+        if (clip === 'resume' || rawClip === 'resume') {
+          buildEventMusicCommand('resume', Object.assign({}, meta, {
+            clip: 'death', restore: true, mode: 'restore', volume: params.volume,
+          }));
+          return { ok: true, message: '已下发恢复播放命令' };
+        }
+        if (!clip) {
+          buildEventMusicCommand('resume', Object.assign({}, meta, { restore: true, volume: params.volume }));
+          return { ok: true, message: '已下发恢复播放命令' };
+        }
+        if (clip === 'multikill' && isEventDuringDeath(event)) {
+          return skipCapability('self-dead', '阵亡中，跳过五杀 BGM');
+        }
+        const resolved = resolveEventBgmFile(clip);
+        if (!resolved) {
+          const spec = EVENT_BGM_CLIPS[clip];
+          return { ok: false, message: '未找到 BGM 文件：bundled/local-music/BGM/' + spec.preferred };
+        }
+        const volume = clampVolume(params.volume, clip === 'death' ? 80 : 85);
+        const loop = typeof params.loop === 'boolean' ? params.loop : (clip === 'death');
+        const restore = typeof params.restore === 'boolean' ? params.restore : true;
+        let durationMs = null;
+        let respawnRemaining = null;
+        let respawnAt = null;
+        if (clip === 'death') {
+          const remRaw = Number(event && event.respawnRemaining);
+          respawnRemaining = Number.isFinite(remRaw) && remRaw >= 0 ? remRaw : inGameMusic.respawnRemaining;
+          const atRaw = Number(event && event.respawnAt);
+          respawnAt = Number.isFinite(atRaw) && atRaw > 0 ? atRaw : inGameMusic.respawnAt;
+          if (respawnRemaining != null) durationMs = Math.round(respawnRemaining * 1000);
+          else if (respawnAt != null) durationMs = Math.max(0, respawnAt - Date.now());
+        }
+        buildEventMusicCommand('play-bgm', Object.assign({}, meta, {
+          clip,
+          url: eventBgmUrl(clip),
+          file: resolved.file,
+          volume,
+          loop,
+          restore,
+          durationMs,
+          respawnRemaining,
+          respawnAt,
+          mode: 'play',
+        }));
+        return { ok: true, message: clip === 'death' ? '已下发阵亡 BGM 播放命令' : '已下发五杀 BGM 播放命令' };
+      }
+
+      return { ok: false, message: '未知能力: ' + capId };
+    } catch (err) {
+      logger('error', '[event-music] capability failed: ' + (err && err.stack ? err.stack : err));
+      return { ok: false, message: (err && err.message) || '音乐控制失败' };
+    }
+  }
+
+  function handleHostEvent(name, payload) {
+    const type = String(name || '');
+    if (type === 'events.rules.changed') {
+      const rules = payload && Array.isArray(payload.rules) ? payload.rules : null;
+      if (rules) {
+        try { setInGamePolicyFromRules(rules); } catch (_) {}
+      }
+      return;
+    }
+    if (type !== 'game.multikill' && type !== 'player.death' && type !== 'player.respawn' && type !== 'game.started' && type !== 'game.ended') {
+      return;
+    }
+    const event = payload && typeof payload === 'object' ? payload : null;
+    if (!event) return;
+    applyInGameEvent(event.type ? event : Object.assign({ type }, event));
   }
 
   // -------------------------------------------------------------------------
@@ -423,6 +817,24 @@ function createService({ dataDir, cacheDir, pluginDir, hostRequest, log, api }) 
   let lastAnalysis = null;
   const analysisClients = new Set();
 
+  let playerCommandSeq = 0;
+
+  // 界面命令广播：播放列表面板等非 owner 界面通过它请求当前 owner（widget / 主面板）执行动作
+  function buildPlayerCommand(action, extra) {
+    playerCommandSeq += 1;
+    const cmd = {
+      id: 'player-cmd-' + Date.now() + '-' + playerCommandSeq,
+      action: String(action || ''),
+      at: Date.now(),
+    };
+    const e = extra && typeof extra === 'object' ? extra : {};
+    Object.keys(e).forEach((k) => {
+      if (e[k] !== undefined) cmd[k] = e[k];
+    });
+    broadcast('player.command', cmd);
+    return cmd;
+  }
+
   function playerSnapshot() {
     return {
       track: player.track,
@@ -504,6 +916,25 @@ function createService({ dataDir, cacheDir, pluginDir, hostRequest, log, api }) 
         broadcastOwner();
       }
       sendJson(res, 200, { owner: player.owner });
+      return true;
+    }
+    if (pn === '/api/player/command' && method === 'POST') {
+      const body = await readBody(req);
+      const action = String(body.action || '').trim();
+      if (action === 'play-index') {
+        const rawIndex = Number(body.index);
+        if (!Number.isFinite(rawIndex) || rawIndex < 0 || Math.floor(rawIndex) !== rawIndex) {
+          sendJson(res, 400, { error: '无效的歌曲序号', code: 'INVALID_INDEX' });
+          return true;
+        }
+        const cmd = buildPlayerCommand('play-index', {
+          index: Math.floor(rawIndex),
+          source: String(body.source || 'queue-panel'),
+        });
+        sendJson(res, 200, { ok: true, command: cmd, owner: player.owner });
+        return true;
+      }
+      sendJson(res, 400, { error: '未知命令', code: 'UNKNOWN_COMMAND' });
       return true;
     }
     if (pn === '/api/player/update' && method === 'POST') {
@@ -675,6 +1106,21 @@ function createService({ dataDir, cacheDir, pluginDir, hostRequest, log, api }) 
       return true;
     }
     if (await handlePlayerApi(req, res, url)) return true;
+    if (pn === '/api/event-bgm/audio') {
+      if (method !== 'GET' && method !== 'HEAD') {
+        sendError(res, 405, '方法不允许', 'METHOD_NOT_ALLOWED');
+        return true;
+      }
+      const resolved = resolveEventBgmFile(url.searchParams.get('clip'));
+      if (!resolved) {
+        sendError(res, 404, 'BGM 文件不存在', 'NOT_FOUND');
+        return true;
+      }
+      serveFileWithRange(req, res, resolved.full, audioContentTypeForExt(path.extname(resolved.full).slice(1)), {
+        'Cache-Control': 'public, max-age=3600',
+      });
+      return true;
+    }
     if (await libraryApi.handle(req, res, url)) return true;
     if (pn === '/api/image') {
       await handleLegacyImage(req, res, url);
@@ -846,6 +1292,10 @@ function createService({ dataDir, cacheDir, pluginDir, hostRequest, log, api }) 
     loginQqWindow,
     loginState,
     broadcast,
+    handleCapability: handleEventCapability,
+    handleHostEvent,
+    syncInGameRules,
+    resolveEventBgmFile,
     logoutNetease: async () => {
       const r = await core.logoutNetease();
       broadcast('auth.changed', { provider: 'netease', info: { loggedIn: false } });

@@ -37,6 +37,24 @@
   var ACTION_TIMEOUT_MS = 3000;
   var CLAIM_RETRY_MS = 500;
 
+  // 后端广播命令去重（player.command / in-game.music）
+  var playerCommandSeen = {};
+  var playerCommandOrder = [];
+  var inGameMusicSeen = {};
+  var inGameMusicOrder = [];
+  // 事件 BGM 播放前记住主播放器状态，resume / stop-bgm 时恢复（幂等、可重入）
+  var inGameMusicState = { active: false, restore: true, wasPlaying: false, index: -1 };
+
+  function rememberCommandId(seen, order, id) {
+    var key = String(id == null ? '' : id);
+    if (!key) return false;
+    if (seen[key]) return true;
+    seen[key] = true;
+    order.push(key);
+    while (order.length > 100) delete seen[order.shift()];
+    return false;
+  }
+
   // 供音频分析桥（analysis-bridge.js）判断当前页面是否拥有真实音频输出
   LB.isAudioOwner = function () { return !!isOwner; };
 
@@ -1042,7 +1060,94 @@
       handleOwnerChanged(evt.payload.owner);
     } else if (evt.channel === 'player.state' && evt.payload) {
       if (!isOwner) applyRemoteState(evt.payload, { resumeAudio: false });
+    } else if (evt.channel === 'player.command' && evt.payload) {
+      handlePlayerCommand(evt.payload);
+    } else if (evt.channel === 'in-game.music' && evt.payload) {
+      handleInGameMusic(evt.payload);
     }
+  }
+
+  // 播放列表面板等非 owner 界面请求当前 owner 执行动作（切歌）
+  function handlePlayerCommand(cmd) {
+    if (!cmd || typeof cmd !== 'object') return;
+    if (rememberCommandId(playerCommandSeen, playerCommandOrder, cmd.id)) return;
+    if (queueMode || !isOwner) return;
+    var action = String(cmd.action || '');
+    if (action !== 'play-index') return;
+    var tp = window.threadPlayer;
+    if (!tp) return;
+    var list = Array.isArray(tp.playlist) ? tp.playlist : [];
+    var idx = Number(cmd.index);
+    if (!isFinite(idx) || idx < 0 || idx >= list.length) return;
+    idx = Math.floor(idx);
+    if (idx === Number(tp.index)) {
+      if (tp.playing) {
+        try { tp.seekTime(0); } catch (_) {}
+      } else {
+        try { tp.play(idx); } catch (_) {}
+      }
+    } else {
+      try { tp.play(idx); } catch (_) {}
+    }
+    schedulePush();
+  }
+
+  // 对局事件音乐命令：事件 BGM 统一由背景页出声，本层只控制主播放器（暂停/恢复/暂停/停止/切歌）
+  function handleInGameMusic(cmd) {
+    if (!cmd || typeof cmd !== 'object') return;
+    if (rememberCommandId(inGameMusicSeen, inGameMusicOrder, cmd.id)) return;
+    if (queueMode || !isOwner) return;
+    var tp = window.threadPlayer;
+    if (!tp) return;
+    var action = String(cmd.action || '');
+    if (action === 'play-bgm') {
+      if (!inGameMusicState.active) {
+        inGameMusicState = {
+          active: true,
+          restore: cmd.restore !== false,
+          wasPlaying: !!tp.playing,
+          index: Number(tp.index),
+        };
+      } else if (cmd.restore === false) {
+        inGameMusicState.restore = false;
+      }
+      try { if (tp.playing) tp.pause(); } catch (_) {}
+      schedulePush();
+      return;
+    }
+    if (action === 'resume' || action === 'stop-bgm') {
+      restoreAfterEventBgm(cmd);
+      return;
+    }
+    if (action === 'pause' || action === 'stop') {
+      try { if (tp.playing) tp.pause(); } catch (_) {}
+      schedulePush();
+      return;
+    }
+    if (action === 'next') {
+      inGameMusicState = { active: false, restore: true, wasPlaying: false, index: -1 };
+      try { tp.skip('next'); } catch (_) {}
+      schedulePush();
+    }
+  }
+
+  function restoreAfterEventBgm(cmd) {
+    var saved = inGameMusicState;
+    inGameMusicState = { active: false, restore: true, wasPlaying: false, index: -1 };
+    if (!saved.active) return;
+    var allowRestore = saved.restore || (cmd && cmd.restore === true);
+    if (!saved.wasPlaying || !allowRestore) {
+      schedulePush();
+      return;
+    }
+    var tp = window.threadPlayer;
+    if (!tp) return;
+    var list = Array.isArray(tp.playlist) ? tp.playlist : [];
+    var idx = Number(saved.index);
+    if (!isFinite(idx) || idx < 0 || idx >= list.length) idx = Number(tp.index);
+    if (!isFinite(idx) || idx < 0 || idx >= list.length) return;
+    try { tp.play(Math.floor(idx)); } catch (_) {}
+    schedulePush();
   }
 
   // ---------------------------------------------------------------------------

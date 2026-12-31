@@ -63,6 +63,99 @@
     return out;
   }
 
+  var EVENT_LABELS = {
+    'game.multikill': '五杀',
+    'player.death': '阵亡',
+    'player.respawn': '复活',
+    'game.started': '对局开始',
+    'game.ended': '对局结束',
+    'game.kill': '击杀',
+    'player.killstreak': '连杀',
+    'game.first_blood': '一血',
+    'game.objective_killed': '目标',
+  };
+
+  function normalizeEventRule(raw) {
+    var rule = raw && typeof raw === 'object' ? raw : {};
+    var params = rule.params && typeof rule.params === 'object' && !Array.isArray(rule.params) ? rule.params : {};
+    var volRaw = Number(params.volume);
+    var hasVol = Object.prototype.hasOwnProperty.call(params, 'volume') && isFinite(volRaw);
+    var action = rule.action && typeof rule.action === 'object' ? rule.action : {};
+    return {
+      id: String(rule.id || ''),
+      name: String(rule.name || rule.id || ''),
+      event: String(rule.event || ''),
+      shortcut: typeof rule.shortcut === 'string' ? rule.shortcut : '',
+      enabled: rule.enabled === true,
+      capability: String(action.capability || ''),
+      params: Object.assign({}, params),
+      volume: hasVol ? Math.max(0, Math.min(100, Math.round(volRaw))) : null,
+    };
+  }
+
+  function formatShortcutLabel(shortcut) {
+    var raw = String(shortcut || '').trim();
+    if (!raw) return '';
+    var keyLabels = {
+      LeftControl: 'Ctrl',
+      RightControl: '右Ctrl',
+      LeftShift: 'Shift',
+      RightShift: '右Shift',
+      LeftAlt: 'Alt',
+      RightAlt: '右Alt',
+      LeftMeta: 'Win',
+      RightMeta: '右Win',
+      Space: '空格',
+      UpArrow: '↑',
+      DownArrow: '↓',
+      LeftArrow: '←',
+      RightArrow: '→',
+      Backspace: '退格',
+      Enter: '回车',
+      Escape: 'Esc',
+      Tab: 'Tab',
+    };
+    return raw.split('+').map(function (part) {
+      var p = String(part || '').trim();
+      return keyLabels[p] || p;
+    }).join('+');
+  }
+
+  function describeEventRule(rule) {
+    if (!rule) return '';
+    var cap = rule.capability;
+    var params = rule.params || {};
+    var clip = String(params.clip || '').toLowerCase();
+    var parts = [];
+    if (cap === 'music-play') {
+      if (clip === 'multikill') {
+        parts.push(params.loop === true ? '循环播放五杀 BGM' : '播放五杀 BGM，播完自动停止');
+      } else if (clip === 'death') {
+        parts.push(params.loop === true ? '循环播放阵亡 BGM，直到复活或结束' : '播放阵亡 BGM');
+      } else if (clip === 'resume') {
+        parts.push('停止事件 BGM 并恢复播放');
+      } else {
+        parts.push('播放事件 BGM');
+      }
+      if (clip !== 'resume' && params.restore !== false) parts.push('结束后恢复原播放');
+    } else if (cap === 'music-stop') {
+      var mode = String(params.mode || 'pause').toLowerCase();
+      if (mode === 'restore') parts.push('停止事件 BGM 并恢复事件前的播放');
+      else if (mode === 'stop') parts.push('停止当前音乐');
+      else parts.push('暂停当前音乐');
+    } else if (cap === 'music-next') {
+      parts.push('切到下一首');
+    } else if (cap === 'music.in-game-policy') {
+      if (params.pauseInGame === false) parts.push('进入BP后不暂停，对局内继续播放普通音乐');
+      else parts.push('进入BP后暂停背景音乐，直到对局结束');
+    } else if (cap === 'music.toggle') {
+      parts.push('策略为不暂停时，按快捷键切换对局内普通音乐的播放/暂停');
+    } else if (rule.event) {
+      parts.push('触发时执行');
+    }
+    return parts.join('，');
+  }
+
   function makePlaylist(opts) {
     opts = opts || {};
     return {
@@ -150,6 +243,8 @@
       var bgLoaded = false;
       var bgDrag = null;
       var bgSaveTimer = 0;
+      var eventRuleVolumeTimers = {};
+      var offRulesChanged = null;
 
       vm.isPanel = false;
       vm.isQueueMode = false;
@@ -161,6 +256,11 @@
       vm.downloadBusy = false;
       vm.bgSettings = normalizeBgSettings(null);
       vm.presets = DEFAULT_PRESETS.slice();
+      vm.eventRules = [];
+      vm.eventRulesLoading = false;
+      vm.eventRulesAvailable = true;
+      vm.eventRulesUnavailable = false;
+      vm.eventRulesError = '';
       vm.toast = { show: false, text: '', kind: '' };
       vm.now = {
         title: '',
@@ -823,6 +923,17 @@
         }
       }
 
+      vm.playQueueSong = function (index, $event) {
+        if ($event && typeof $event.stopPropagation === 'function') $event.stopPropagation();
+        var idx = Number(index);
+        if (!isFinite(idx) || idx < 0 || idx >= vm.queue.length) return;
+        if (!hasLB()) return;
+        LB.api('/api/player/command', {
+          method: 'POST',
+          body: { action: 'play-index', index: Math.floor(idx), source: 'queue-panel' },
+        }).catch(function () {});
+      };
+
       vm.isPlayingList = function (pl) {
         return !!(vm.now && vm.now.listId && pl && pl.listId === vm.now.listId);
       };
@@ -1278,6 +1389,233 @@
       };
 
       // -----------------------------------------------------------------------
+      // 对局事件规则（宿主 SDK events.rules.*；不可用时安静降级）
+      // -----------------------------------------------------------------------
+      function getHostSdk() {
+        var sdk = window.lbPlugin;
+        if (!sdk || typeof sdk.call !== 'function') return null;
+        return sdk;
+      }
+
+      function waitSdkReady(sdk) {
+        if (!sdk || !sdk.ready || typeof sdk.ready.then !== 'function') return Promise.resolve();
+        return Promise.resolve(sdk.ready).catch(function () {});
+      }
+
+      function isEventsUnavailableCode(code) {
+        return (
+          code === 'EVENTS_UNAVAILABLE' ||
+          code === 'PERMISSION_DENIED' ||
+          code === 'PLUGIN_DISABLED' ||
+          code === 'METHOD_NOT_FOUND' ||
+          code === 'TIMEOUT' ||
+          code === 'BACKEND_NOT_READY'
+        );
+      }
+
+      function applyEventRules(list) {
+        if (destroyed) return;
+        var rules = Array.isArray(list) ? list.map(normalizeEventRule) : [];
+        $scope.$evalAsync(function () {
+          vm.eventRules = rules;
+          vm.eventRulesAvailable = true;
+          vm.eventRulesUnavailable = false;
+          vm.eventRulesError = '';
+          vm.eventRulesLoading = false;
+        });
+      }
+
+      function markEventRulesUnavailable(err) {
+        if (destroyed) return;
+        var code = err && err.code;
+        $scope.$evalAsync(function () {
+          vm.eventRulesLoading = false;
+          if (isEventsUnavailableCode(code)) {
+            vm.eventRulesAvailable = false;
+            vm.eventRulesUnavailable = true;
+            vm.eventRulesError = '';
+          } else {
+            vm.eventRulesError = (err && (err.message || code)) || '规则加载失败';
+          }
+        });
+      }
+
+      function loadEventRules() {
+        var sdk = getHostSdk();
+        if (!sdk) {
+          vm.eventRulesAvailable = false;
+          vm.eventRulesUnavailable = true;
+          vm.eventRulesLoading = false;
+          return Promise.resolve();
+        }
+        if (vm.eventRulesLoading) return Promise.resolve();
+        vm.eventRulesLoading = true;
+        return waitSdkReady(sdk).then(function () {
+          return sdk.call('events.rules.list', {});
+        }).then(function (res) {
+          applyEventRules(res && Array.isArray(res.rules) ? res.rules : []);
+        }).catch(markEventRulesUnavailable);
+      }
+
+      function callRulesUpdate(rule, patch) {
+        var sdk = getHostSdk();
+        if (!sdk || !rule) return Promise.resolve({ ok: false, err: { code: 'SDK_UNAVAILABLE' } });
+        return waitSdkReady(sdk).then(function () {
+          return sdk.call('events.rules.update', Object.assign({ id: rule.id }, patch));
+        }).then(function (res) {
+          if (res && Array.isArray(res.rules)) applyEventRules(res.rules);
+          else loadEventRules();
+          return { ok: true };
+        }).catch(function (err) {
+          return { ok: false, err: err || {} };
+        });
+      }
+
+      function bindEventsRulesListener() {
+        var sdk = getHostSdk();
+        if (!sdk || typeof sdk.on !== 'function') return;
+        waitSdkReady(sdk).then(function () {
+          if (destroyed || offRulesChanged) return;
+          try {
+            offRulesChanged = sdk.on('events.rules.changed', function (payload) {
+              var list = payload && Array.isArray(payload.rules) ? payload.rules : null;
+              if (!list) return;
+              applyEventRules(list);
+            });
+          } catch (_) {}
+        });
+      }
+
+      vm.eventLabel = function (event) {
+        var key = String(event || '');
+        return EVENT_LABELS[key] || key || '事件';
+      };
+
+      vm.hasRuleVolume = function (rule) {
+        return !!(rule && rule.volume !== null && rule.volume !== undefined);
+      };
+
+      vm.eventRuleSummary = function (rule) {
+        return describeEventRule(rule);
+      };
+
+      vm.ruleBadge = function (rule) {
+        if (rule && rule.event) return vm.eventLabel(rule.event);
+        return '快捷键';
+      };
+
+      vm.hasRuleShortcut = function (rule) {
+        return !!(rule && rule.shortcut);
+      };
+
+      vm.ruleShortcutLabel = function (rule) {
+        return formatShortcutLabel(rule && rule.shortcut);
+      };
+
+      vm.hasRulePauseInGame = function (rule) {
+        if (!rule) return false;
+        if (rule.capability === 'music.in-game-policy') return true;
+        return !!(rule.params && Object.prototype.hasOwnProperty.call(rule.params, 'pauseInGame'));
+      };
+
+      vm.rulePauseInGame = function (rule) {
+        return !(rule && rule.params && rule.params.pauseInGame === false);
+      };
+
+      vm.onEventPauseInGameToggle = function (rule) {
+        if (!rule || !rule.id) return;
+        var prev = rule.params && rule.params.pauseInGame;
+        var next = !vm.rulePauseInGame(rule);
+        var nextParams = Object.assign({}, rule.params || {}, { pauseInGame: next });
+        rule.params = nextParams;
+        callRulesUpdate(rule, { params: nextParams }).then(function (res) {
+          if (res.ok) return;
+          if (destroyed) return;
+          $scope.$evalAsync(function () {
+            rule.params = Object.assign({}, rule.params || {}, { pauseInGame: prev });
+          });
+          var code = res.err && res.err.code;
+          if (isEventsUnavailableCode(code)) {
+            $scope.$evalAsync(function () {
+              vm.eventRulesAvailable = false;
+              vm.eventRulesUnavailable = true;
+              vm.eventRulesError = '';
+            });
+          } else {
+            showToast('对局事件设置保存失败', 'err');
+          }
+        });
+      };
+
+      vm.toggleEventRule = function (rule) {
+        if (!rule || !rule.id) return;
+        var next = !rule.enabled;
+        rule.enabled = next;
+        callRulesUpdate(rule, { enabled: next }).then(function (res) {
+          if (res.ok) return;
+          if (destroyed) return;
+          $scope.$evalAsync(function () { rule.enabled = !next; });
+          var code = res.err && res.err.code;
+          if (isEventsUnavailableCode(code)) {
+            $scope.$evalAsync(function () {
+              vm.eventRulesAvailable = false;
+              vm.eventRulesUnavailable = true;
+              vm.eventRulesError = '';
+            });
+          } else {
+            showToast('对局事件设置保存失败', 'err');
+          }
+        });
+      };
+
+      vm.onEventVolumeChange = function (rule) {
+        if (!rule || !rule.id) return;
+        var v = Number(rule.volume);
+        if (!isFinite(v)) return;
+        v = Math.max(0, Math.min(100, Math.round(v)));
+        rule.volume = v;
+        if (eventRuleVolumeTimers[rule.id]) clearTimeout(eventRuleVolumeTimers[rule.id]);
+        eventRuleVolumeTimers[rule.id] = setTimeout(function () {
+          delete eventRuleVolumeTimers[rule.id];
+          if (destroyed) return;
+          var params = Object.assign({}, rule.params || {}, { volume: v });
+          callRulesUpdate(rule, { params: params }).then(function (res) {
+            if (res.ok) return;
+            var code = res.err && res.err.code;
+            if (!isEventsUnavailableCode(code)) showToast('音量保存失败', 'err');
+            loadEventRules();
+          });
+        }, 220);
+      };
+
+      vm.resetEventRule = function (rule) {
+        if (!rule || !rule.id) return;
+        var sdk = getHostSdk();
+        if (!sdk) return;
+        waitSdkReady(sdk).then(function () {
+          return sdk.call('events.rules.reset', { id: rule.id });
+        }).then(function (res) {
+          if (res && Array.isArray(res.rules)) applyEventRules(res.rules);
+          else loadEventRules();
+          showToast('已恢复默认', 'ok', 1400);
+        }).catch(function (err) {
+          var code = err && err.code;
+          if (isEventsUnavailableCode(code)) markEventRulesUnavailable(err);
+          else showToast('恢复默认失败', 'err');
+        });
+      };
+
+      vm.toggleEvents = function () {
+        vm.loginOpen = false;
+        if (vm.view === 'events') {
+          vm.view = 'playlist';
+          return;
+        }
+        vm.view = 'events';
+        loadEventRules();
+      };
+
+      // -----------------------------------------------------------------------
       // 背景设置
       // -----------------------------------------------------------------------
       function readBgSettings() {
@@ -1538,6 +1876,14 @@
           try { offBackendEvent(); } catch (_) {}
           offBackendEvent = null;
         }
+        if (typeof offRulesChanged === 'function') {
+          try { offRulesChanged(); } catch (_) {}
+          offRulesChanged = null;
+        }
+        Object.keys(eventRuleVolumeTimers).forEach(function (k) {
+          clearTimeout(eventRuleVolumeTimers[k]);
+          delete eventRuleVolumeTimers[k];
+        });
         document.removeEventListener('click', onDocumentClick);
       }
 
@@ -1584,6 +1930,7 @@
         pollNow();
         nowTimer = setInterval(pollNow, 500);
         authTimer = setInterval(refreshAuthStatus, 3000);
+        bindEventsRulesListener();
       };
     },
   ]);

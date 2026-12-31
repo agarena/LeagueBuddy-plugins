@@ -1,7 +1,7 @@
 {
-  "version": "2.1.6",
-  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.30/LeagueBuddy-plugin-lb-music-2.1.6.zip",
-  "sha256": "7ea7a32b8ce86b38cfbc9d68abed370e9160e7e6bd9a66d169aca89a1dd8fbb4",
-  "notes": "音乐播放器 2.1.6：移除多余的独立背景预设面板，将律动强度、粒子数量、歌词透明度、歌词大小、显示译文合并到完整播放器的背景设置页。",
+  "version": "2.1.7",
+  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.30/LeagueBuddy-plugin-lb-music-2.1.7.zip",
+  "sha256": "28b55a7fc23b95e3c0935803fad80b795d50c795855ec43690b24d35e19fa0b2",
+  "notes": "音乐播放器 2.1.7：新增对局事件自动音乐（五杀播放 RISE 高潮片段、阵亡循环播放《一剪梅》雪花飘飘片段直至复活、复活后恢复原播放）；支持 BGM 规则配置（进入BP后暂停/不暂停、Alt+Q 对局内播放暂停切换），BP/对局内由背景页续播普通音乐；修复播放列表点击切歌并美化界面；新增对局事件规则面板。",
   "minAppVersion": "1.3.0"
 }
