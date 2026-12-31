@@ -12,8 +12,8 @@ LeagueBuddy 音乐插件：把原版 **Mineradio** 精简后整体植入插件�
 
 - GitHub 源码目录：https://github.com/agarena/LeagueBuddy-plugins/tree/main/plugins/lb-music
 - 更新源（`updateUrl`）：https://raw.githubusercontent.com/agarena/LeagueBuddy-plugins/main/updates/lb-music.json
-- 当前版本：`2.1.9`
-- 发布包：`LeagueBuddy-plugin-lb-music-2.1.9.zip`（zip 根目录 `lb-music/`，上传到 GitHub Release 资产，不进 git 仓库）
+- 当前版本：`2.1.10`
+- 发布包：`LeagueBuddy-plugin-lb-music-2.1.10.zip`（zip 根目录 `lb-music/`，上传到 GitHub Release 资产，不进 git 仓库）
 - 发布规则：每次升级必须先递增 `plugin.json` 的 `version`（semver，例如 `2.0.11` → `2.0.12`），随后自动发布到 GitHub：打包干净 zip（排除 `data/`、`cache/`、`.workbuddy/`、`scripts/`、`tests/`、`fixtures/`、临时/个人文件与凭证；保留 `LICENSE`、`NOTICE.md`、`assets/`、`main.cjs`、`plugin.json`、`server/`、`ui/` 及运行时 `node_modules/`）→ 上传 GitHub Release 资产 → 计算 SHA-256 并更新仓库 `updates/lb-music.json`（`version`/`zipUrl`/`sha256`/`notes`/`minAppVersion`）→ commit/push → 验证 raw JSON 与 zip 下载 sha256 一致；不得只改本地不发布。
 - 说明：运行时依赖 `node_modules/` 只进 Release 安装包 zip，不提交到 git 仓库（见仓库 `.gitignore` 与 `NOTICE.md`）。
 
@@ -26,13 +26,14 @@ LeagueBuddy 音乐插件：把原版 **Mineradio** 精简后整体植入插件�
 - `ui/app/js/provider/{netease,qq,qishui}.js`：三平台 provider 改为调用本插件后端 `/api/*`；封面与音频经 `/api/cover`、`/api/audio` 本地代理。
 - 旧 `ui/widget.html`、`ui/panel.html`、`ui/background.html` 等保留（背景入口继续使用 `ui/lb/shim.js`、`ui/lb/surface-sync.js`），后续清理。
 
-### 对局事件音乐与 BGM 设置页（2.1.8 / 2.1.9）
+### 对局事件音乐与 BGM 设置页（2.1.8 / 2.1.9 / 2.1.10）
 
 - 规则包页面：`contributes.rulePackages` 声明 `{ id: 'bgm', title: 'BGM', entry: 'ui/rules/index.html' }`，在宿主「发送页 → BGM」页签中以沙箱 iframe 加载；页面文件为 `ui/rules/index.html`、`rules.js`、`rules.css`。页面只有两块：
   - **事件音乐**：五杀播放（宿主规则 `lb-music:multikill-play`）与阵亡播放（`lb-music:death-play`），各有开关、BGM 文件下拉（只列 BGM 目录扫描结果）和音量 0-100；能力统一为 `music-play`，参数 `volume`、`bgmFile`。
   - **进入BP后暂停音乐**：独立开关，属于插件自己的设置而非宿主规则；开启后进入 BP/对局暂停普通音乐，对局结束恢复。
 - 固定行为：五杀播一遍（播完自动停并恢复原音乐）；阵亡循环播放（复活、对局结束或复活倒计时兜底定时器触发时自动停并恢复）；复活恢复不再单独成规则。
 - BGM 文件：扫描 `data/local-music/BGM/`（用户，优先）与 `bundled/local-music/BGM/`（内置），同名以用户目录为准；选择只允许扫描结果里的文件，选不到或被删时兜底按五杀/阵亡默认匹配。
+- 2.1.10：BGM 下拉只显示片段名，去掉开头的 `五杀-`/`阵亡-` 前缀与文件扩展名（如 `五杀-RISE高潮.mp3` 显示为 `RISE高潮`），保存的 `bgmFile` 仍是真实文件名。
 - 清单变化：权限新增 `events:in-game`；`contributes.background.keepAliveInGame: true`；`capabilities` 只保留 `music-play`（参数 `volume`、`bgmFile`）；`defaultRules` 只保留 `multikill-play`（五杀播放）与 `death-play`（阵亡播放）；旧的 5 条规则（复活恢复、进入BP暂停、Alt+Q 快捷键切换）已删除。
 - 设置与导入导出：插件设置存 `data/storage.json` 的 `lb-event-music:settings`（`{ pauseInGame: boolean }`，默认 `true`）；`rulePackage.exportConfig` / `rulePackage.importConfig` 配置新增 `eventMusic: { pauseInGame }`。
 - 后端接口：IPC 新增 `eventMusic.getSettings`、`eventMusic.setSettings`、`eventMusic.getBgm`；HTTP 新增 `GET /api/event-music/policy`；`/api/event-bgm/audio` 支持 `file` 参数；启动后调用宿主 `events.rules.list` 将旧规则参数清理为 `{ volume, bgmFile }`。

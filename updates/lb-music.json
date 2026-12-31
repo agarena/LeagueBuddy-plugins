@@ -1,7 +1,7 @@
 {
-  "version": "2.1.9",
-  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.30/LeagueBuddy-plugin-lb-music-2.1.9.zip",
-  "sha256": "3c4b0b6677ace2d552c39c5288c3ad9067311b1d2f32b8c45cb5a6d61af6a964",
-  "notes": "音乐播放器 2.1.9：修复进入 BP/对局后普通音乐没声音的问题（在线歌曲地址解析）；BGM 设置页重做为“五杀播放 / 阵亡播放（开关、BGM 文件选择、音量）+ 进入 BP 后暂停音乐独立开关”；五杀 BGM 固定只播一遍不再循环；阵亡 BGM 在复活/对局结束时自动停止并恢复；删除旧版对局事件面板与 Alt+Q 快捷键规则。",
+  "version": "2.1.10",
+  "zipUrl": "https://github.com/agarena/LeagueBuddy-plugins/releases/download/v2026.12.30/LeagueBuddy-plugin-lb-music-2.1.10.zip",
+  "sha256": "c3276c4faad7051a18bfc9aa93f7c8617e5611d2c708ef7b070cfbca5e34f6ef",
+  "notes": "BGM 下拉只显示片段名，去掉“五杀-/阵亡-”前缀和 .mp3 后缀；其余同 2.1.9。",
   "minAppVersion": "1.3.91"
 }

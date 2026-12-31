@@ -390,6 +390,14 @@
   // ---------------------------------------------------------------------------
   // 渲染
   // ---------------------------------------------------------------------------
+  function bgmDisplayLabel(file) {
+    var name = String(file || '');
+    var dot = name.lastIndexOf('.');
+    if (dot > 0) name = name.slice(0, dot);
+    name = name.replace(/^(五杀|阵亡)-/, '');
+    return name || String(file || '');
+  }
+
   function renderBgmRow(spec, rule) {
     var current = getBgmValue(rule, spec);
     var select = el('select', { className: 'select', 'aria-label': 'BGM' });
@@ -408,7 +416,7 @@
       }
       state.bgmFiles.forEach(function (item) {
         if (!item || !item.file) return;
-        var option = el('option', { value: item.file, text: item.file });
+        var option = el('option', { value: item.file, text: bgmDisplayLabel(item.file) });
         if (item.file === current) option.selected = true;
         select.appendChild(option);
       });
